@@ -1,0 +1,318 @@
+#!/usr/bin/env node
+/**
+ * Idempotently applies GPL-3.0 local UX & performance patches to an installed
+ * RMvdesi/obsidian-prism copy:
+ *   1. vendor/periodic-picker/periodic-2d-picker.js:
+ *      0ms model-selector click pass-through (keycap click still opens 2D picker).
+ *   2. vendor/effort-slider/upstream-client.js:
+ *      GPU clip-path slider drag (zero layout reflow / zero drag stutter) +
+ *      bright brushed platinum-silver mono palette for slider & Claude dither.
+ * Then validates syntax with `node --check`, clears `.bundle-cache.json`,
+ * restarts ONLY the detached obsidian-prism daemon (never Antigravity.exe),
+ * and hot-refreshes the live effort-slider stylesheet if CDP is active.
+ */
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+
+const require = createRequire(import.meta.url);
+const dryRun = process.argv.includes('--dry-run');
+const noRestart = process.argv.includes('--no-restart');
+const prismDir = join(homedir(), '.gemini', 'config', 'plugins', 'obsidian-prism');
+
+const pickerPath = join(prismDir, 'vendor', 'periodic-picker', 'periodic-2d-picker.js');
+const sliderPath = join(prismDir, 'vendor', 'effort-slider', 'upstream-client.js');
+
+if (!existsSync(pickerPath) || !existsSync(sliderPath)) {
+  console.error(`[patch] obsidian-prism not found under ${prismDir}`);
+  process.exit(1);
+}
+
+function readNormalized(filePath) {
+  const raw = readFileSync(filePath, 'utf8');
+  const eol = raw.includes('\r\n') ? '\r\n' : '\n';
+  return { text: raw.replace(/\r\n/g, '\n'), eol };
+}
+
+function writeWithEol(filePath, text, eol) {
+  writeFileSync(filePath, eol === '\r\n' ? text.replace(/\n/g, '\r\n') : text, 'utf8');
+}
+
+function replaceExact(src, target, replacement, label) {
+  if (!src.includes(target)) {
+    throw new Error(`Patch target not found (${label}). Upstream obsidian-prism version may have changed.`);
+  }
+  return src.replace(target, replacement);
+}
+
+// 1. Patch periodic-2d-picker.js (0ms normal trigger click)
+let pickerChanged = false;
+{
+  const { text, eol } = readNormalized(pickerPath);
+  const marker = 'Pass normal model-button clicks straight through';
+  if (text.includes(marker)) {
+    console.log('[patch] periodic-2d-picker.js already patched.');
+  } else {
+    const target = [
+      '      sy.stopEv(ev); cancelHold(false); pendLpBtn = null; trailMs = 0; trailBtn = null;',
+      '      if (br.setHoldTooltipSuppression) br.setHoldTooltipSuppression(doc, true);',
+      '      if (br.suppressNativeTooltip) br.suppressNativeTooltip(doc, trig, true);',
+      '      var sx = Number(ev.clientX) || 0, sy0 = Number(ev.clientY) || 0;',
+      '      var st = {',
+      '        btn: trig, wasOpen: Boolean(view), wasNativeMenuOpen: sy.isNativeMenuOpen(doc, trig, view ? view.rootEl : null),',
+      "        pid: ev.pointerId !== undefined ? ev.pointerId : 1, pt: typeof ev.pointerType === 'string' && ev.pointerType ? ev.pointerType : 'mouse',",
+      '        sx: sx, sy: sy0, lx: sx, ly: sy0, drifted: false, longP: false, ring: null, rTm: 0, oTm: 0,',
+      '      };',
+      '      hold = st;',
+      '      st.rTm = setT(function () {',
+      '        if (hold !== st || dead || isLock(trig)) { cancelHold(false); return; }',
+      '        st.rTm = 0;',
+      '        st.ring = sy.spawnHoldRing(doc, rt, sty, trig, reqRaf, HOLD_OPEN_MS, HOLD_RING_MS);',
+      '        if (st.ring) ringOn = true;',
+      '      }, HOLD_RING_MS);',
+      '      st.oTm = setT(function () {',
+      '        if (hold !== st || dead || isLock(trig)) { cancelHold(false); return; }',
+      '        st.longP = true; pendLpBtn = trig; cancelHold(true); armSup(trig);',
+      '        if (st.wasOpen) close(); else open(trig);',
+      '      }, HOLD_OPEN_MS);',
+    ].join('\n');
+
+    const replacement = [
+      '      // Local modification (GPL-3.0): Pass normal model-button clicks straight through',
+      '      // to native Radix pointerdown (0ms open latency). Direct clicks on .ag-pp-mini-keycap',
+      '      // (handled above) still open the 2D Periodic Model Picker immediately.',
+      '      cancelHold(false); pendLpBtn = null; trailMs = 0; trailBtn = null;',
+      '      if (view) close(true);',
+      '      scheduleBadgeSync(80);',
+      '      return;',
+    ].join('\n');
+
+    const updated = replaceExact(text, target, replacement, 'periodic-2d-picker pointerdown');
+    if (dryRun) {
+      console.log('[dry-run] Would patch periodic-2d-picker.js');
+    } else {
+      writeWithEol(pickerPath, updated, eol);
+      pickerChanged = true;
+      console.log('[patch] Patched periodic-2d-picker.js (0ms native menu open).');
+    }
+  }
+}
+
+// 2. Patch upstream-client.js (GPU clip-path slider drag + bright platinum-silver mono palette)
+let sliderChanged = false;
+{
+  const { text, eol } = readNormalized(sliderPath);
+  const marker = 'GPU clip-path slider drag perf + platinum white-silver mono palette';
+  if (text.includes(marker)) {
+    console.log('[patch] upstream-client.js already patched.');
+  } else {
+    let out = text;
+
+    out = replaceExact(
+      out,
+      '"use strict";',
+      '/* Local modifications (GPL-3.0): GPU clip-path slider drag perf + platinum white-silver mono palette */\n"use strict";',
+      'header'
+    );
+
+    out = replaceExact(
+      out,
+      'var _ditherLightLut = null;\nfunction _getLightLut() {',
+      [
+        'var _ditherLightLut = null;',
+        'var _ditherLightLutMono = null;',
+        'function _getLightLut(isMono) {',
+        'if (isMono) {',
+        'if (_ditherLightLutMono) return _ditherLightLutMono;',
+        'var mlut = [], mcl = function (v, a, b) { return v < a ? a : v > b ? b : (v + 0.5) | 0; };',
+        'for (var mi = 0; mi < 256; mi += 1) {',
+        'var mtv = (mi >> 5) / 7, mov = -36 + (((mi >> 2) & 7) / 7) * 86, mpv = (mi & 3) / 3;',
+        'var base = 206 - 24 * mtv + mov + 14 * mpv;',
+        'mlut.push("rgb(" + mcl(base - 4, 154, 246) + "," + mcl(base, 160, 248) + "," + mcl(base + 6, 168, 252) + ")");',
+        '}',
+        'return (_ditherLightLutMono = mlut);',
+        '}',
+      ].join('\n'),
+      '_getLightLut'
+    );
+
+    out = replaceExact(
+      out,
+      'var wash = null, wKey = progress >= 1 ? w + "|" + (dark ? 1 : 0) : "";',
+      'var isMono = resolvePrismAccentTone(null, null) === "mono";\nvar wash = null, wKey = progress >= 1 ? w + "|" + (dark ? 1 : 0) + "|" + (isMono ? 1 : 0) : "";',
+      'paintDither wKey'
+    );
+
+    out = replaceExact(
+      out,
+      'var stops = dark\n? [[0, "rgba(112,78,162,0)"], [s1, "rgba(112,78,162,0)"], [s2, "rgba(118,84,169,0.3)"], [1, "rgba(116,84,170,0.75)"]]\n: [[0, "rgba(142,118,192,0)"], [s1, "rgba(142,118,192,0)"], [s2, "rgba(142,118,192,0.45)"], [1, "rgba(142,118,192,1)"]];',
+      [
+        'var stops = isMono',
+        '? (dark',
+        '? [[0, "rgba(203,213,225,0)"], [s1, "rgba(203,213,225,0)"], [s2, "rgba(226,232,240,0.42)"], [1, "rgba(248,250,252,0.82)"]]',
+        ': [[0, "rgba(180,192,208,0)"], [s1, "rgba(180,192,208,0)"], [s2, "rgba(203,213,225,0.48)"], [1, "rgba(241,245,249,0.92)"]])',
+        ': dark',
+        '? [[0, "rgba(112,78,162,0)"], [s1, "rgba(112,78,162,0)"], [s2, "rgba(118,84,169,0.3)"], [1, "rgba(116,84,170,0.75)"]]',
+        ': [[0, "rgba(142,118,192,0)"], [s1, "rgba(142,118,192,0)"], [s2, "rgba(142,118,192,0.45)"], [1, "rgba(142,118,192,1)"]];',
+      ].join('\n'),
+      'paintDither stops'
+    );
+
+    out = replaceExact(
+      out,
+      'var purple = dark ? "rgb(208,192,246)" : "rgb(150,130,205)";',
+      'var purple = isMono ? (dark ? "rgb(241,245,249)" : "rgb(180,192,208)") : (dark ? "rgb(208,192,246)" : "rgb(150,130,205)");',
+      'paintDither purple'
+    );
+
+    out = replaceExact(out, 'var lightLut = !dark ? _getLightLut() : null;', 'var lightLut = !dark ? _getLightLut(isMono) : null;', 'paintDither lightLut');
+    out = replaceExact(out, 'ctx.fillStyle = "rgb(247,243,255)";', 'ctx.fillStyle = isMono ? "rgb(248,250,252)" : "rgb(247,243,255)";', 'paintDither highlight light');
+    out = replaceExact(out, 'ctx.fillStyle = "rgb(220, 204, 255)";', 'ctx.fillStyle = isMono ? "rgb(248,250,252)" : "rgb(220, 204, 255)";', 'paintDither highlight dark');
+
+    out = replaceExact(out, 'mono: ["#71717a", "#a1a1aa", "#d4d4d8", ""],', 'mono: ["#94a3b8", "#cbd5e1", "#eef2f6", ""],', 'TONE_PAL.mono');
+    out = replaceExact(
+      out,
+      'if (tone === "mono") return p <= 0.05 ? "rgba(161, 161, 170, 0.22)" : lg + " rgba(113, 113, 122, 0.45) 0%, " + fillColorFor(p, start, end, false, "mono") + " 100%)";',
+      'if (tone === "mono") return p <= 0.05 ? "rgba(203, 213, 225, 0.30)" : lg + " #94a3b8 0%, #cbd5e1 46%, " + fillColorFor(p, start, end, false, "mono") + " 100%)";',
+      'fillBackgroundFor mono'
+    );
+
+    const silverSliderCss =
+      'var SLIDER_CSS = "@keyframes ces-sweep{0%{transform:translateX(100%)}100%{transform:translateX(-100%)}}@keyframes ces-star-sweep{0%{transform:translate3d(0,0,0);opacity:0}6%,94%{opacity:1}100%{transform:translate3d(-100%,0,0);opacity:0}}.ces-inline,.ces-root,.ces-track,.ces-ag-section,.ces-ag-effort-row{box-sizing:border-box}.ces-inline,.ces-root,.ces-ag-section{user-select:none!important;-webkit-user-select:none!important;-webkit-tap-highlight-color:transparent!important}.ces-inline{width:100%;padding-top:6px}.ces-root{position:relative;width:100%;outline:none!important;box-shadow:none!important}.ces-track{position:relative;contain:layout paint;width:100%;height:28px;border-radius:999px;background:rgba(148,163,184,.22);box-shadow:inset 0 1px 2px rgba(15,23,42,.18),inset 0 0 0 1px rgba(148,163,184,.22);cursor:pointer;touch-action:none;transition:opacity .15s,box-shadow .2s}.ces-root[data-energy=\'1\'] .ces-track{box-shadow:0 0 calc(var(--ces-energy,0) * 16px) rgba(203,213,225,.68),inset 0 1px 2px rgba(15,23,42,.16)}.ces-root[data-ces-dragging=\'1\'] :is(.ces-track,.ces-energy,.ces-stars,.ces-tick){transition:none!important}.ces-root[data-energy=\'0\'] .ces-star,.ces-root[data-energy=\'0\'] .ces-energy__sweep{animation-play-state:paused}.ces-track.is-locked{opacity:.45;cursor:not-allowed;filter:saturate(.25)}.ces-fill,.ces-energy,.ces-stars{position:absolute;inset:0;width:100%;border-radius:999px;clip-path:inset(0 calc(100% - var(--ces-fill,14px)) 0 0);will-change:clip-path,opacity;pointer-events:none}.ces-fill{background:var(--ces-fill-bg,#cbd5e1);overflow:hidden}.ces-energy{overflow:hidden;opacity:var(--ces-energy,0);transition:opacity .16s;background:linear-gradient(90deg,#8895a7,#bcc7d6 34%,#e2e8f0 68%,#f8fafc)}.ces-energy__sweep{position:absolute;inset:0;background:linear-gradient(100deg,transparent 16%,rgba(255,255,255,.72) 50%,transparent 84%);transform:translateX(100%);animation:ces-sweep 2.4s linear infinite;pointer-events:none}.ces-stars{opacity:var(--ces-star-opacity,0);transition:opacity .16s;overflow:hidden}.ces-star{position:absolute;left:0;right:0;height:3px;margin-top:-1.5px;pointer-events:none;animation:ces-star-sweep linear infinite}.ces-star__dot{position:absolute;left:100%;top:0;width:3px;height:3px;margin-left:-1.5px;border-radius:50%;background:#ffffff;box-shadow:0 0 6px rgba(255,255,255,1),0 0 10px rgba(226,232,240,.92);opacity:var(--ces-b,1);transform:scale(var(--ces-b,1))}.ces-ticks{position:absolute;inset:0;pointer-events:none}.ces-tick{position:absolute;top:50%;width:3px;height:3px;margin:-1.5px 0 0 -1.5px;border-radius:50%;background:rgba(255,255,255,.42);pointer-events:none;transition:background-color .12s}.ces-tick.is-on{background:rgba(255,255,255,.90)}.ces-tick.is-dim{background:rgba(255,255,255,.35)}.ces-knob{position:absolute;top:50%;left:var(--ces-fill,14px);width:28px;height:28px;margin:-14px 0 0 -14px;border-radius:50%;background:linear-gradient(180deg,#ffffff 0%,#f8fafc 100%);box-shadow:0 2px 6px rgba(15,23,42,.24),0 0 0 1px rgba(148,163,184,.38);will-change:transform,left;pointer-events:none}.ces-root[data-ces-dragging=\'1\'] .ces-knob{will-change:transform}.ces-root[data-theme=\'claude\'] .ces-stars,.ces-root[data-theme=\'claude\'] .ces-energy{display:none!important}.ces-root[data-theme=\'claude\'] .ces-track{background:rgba(148,163,184,.20);box-shadow:inset 0 1px 2px rgba(15,23,42,.18),inset 0 0 0 1px rgba(255,255,255,.14)}.ces-root[data-theme=\'claude\'][data-energy=\'1\'] .ces-track{box-shadow:0 0 16px rgba(203,213,225,.62),inset 0 1px 2px rgba(15,23,42,.16)}.ces-root[data-theme=\'claude\'] .ces-knob{width:24px;height:30px;margin:-15px 0 0 -12px;border-radius:7px;box-shadow:0 2px 6px rgba(15,23,42,.26),0 0 0 1px rgba(148,163,184,.38);display:flex;align-items:center;justify-content:center}.ces-knob-notch{display:none;width:2px;height:10px;border-radius:999px;background:rgba(100,116,139,.42)}.ces-root[data-theme=\'claude\'] .ces-knob-notch{display:block}.ces-claude-canvas{position:absolute;left:0;top:0;border-radius:14px 0 0 14px;display:none;pointer-events:none}.ces-root[data-theme=\'claude\'][data-energy=\'1\'] .ces-claude-canvas{display:block}@keyframes ces-claude-rise{0%{transform:translateY(20%) scale(.98);opacity:.15}60%{opacity:1}85%{transform:translateY(-2%) scale(1.01)}100%{transform:none;opacity:1}}.ces-ag-effort-value:is(.is-claude-changing,.ces-text-rise){animation:ces-claude-rise .24s cubic-bezier(.2,.85,.25,1)}[data-testid=\'model-selector-panel\'].ces-ag-panel-enhanced{max-height:26rem!important}.ces-ag-section,.ces-ag-effort-row,.ces-track{outline:none!important}.ces-ag-section,.ces-ag-effort-row{display:flex;flex-direction:column;width:100%}.ces-ag-section{flex-shrink:0}.ces-ag-effort-row{padding:6px 8px 8px;border-radius:6px;transition:box-shadow .2s,background-color .2s}.ces-ag-effort-row:hover{background:rgba(148,163,184,.08)}.ces-ag-effort-row[data-ces-max=\'true\'],[data-ces-effort-row=\'true\'][data-ces-max=\'true\']{box-shadow:inset 0 0 0 1px rgba(203,213,225,.56),0 0 14px -3px rgba(203,213,225,.48)!important;background:rgba(226,232,240,.10)}.ces-ag-effort-head{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:18px;padding:1px 0;font-size:12px;line-height:16px;overflow-y:clip;overflow-clip-margin:10px}.ces-ag-effort-title{display:inline-flex;align-items:center;gap:6px;color:inherit;font-weight:500;opacity:.9}.ces-ag-effort-value{position:relative;z-index:1;display:inline-block;font-size:12px;font-weight:600;transition:color .15s}.ces-ag-effort-value::before,.ces-ag-effort-value::after{content:\'\';position:absolute;border-radius:999px;pointer-events:none;opacity:0;z-index:-1}.ces-ag-effort-value::before{inset:-4px -8px;background:radial-gradient(ellipse,rgba(255,255,255,.72),var(--ces-glow-color,rgba(226,232,240,.72)) 48%,transparent 76%)}.ces-ag-effort-value::after{top:50%;left:50%;width:52px;height:26px;transform:translate(-50%,-50%) scale(.6);background:radial-gradient(ellipse,var(--ces-glow-color,rgba(241,245,249,.86)),var(--ces-glow-color,rgba(203,213,225,.48)) 45%,transparent 75%);filter:blur(8px)}@keyframes ces-glow-flash{0%{opacity:.95;transform:translate(-50%,-50%) scale(.65)}25%{opacity:1;transform:translate(-50%,-50%) scale(1.18)}100%{opacity:0;transform:translate(-50%,-50%) scale(1.55)}}@keyframes ces-text-bloom{0%{opacity:.85;transform:scale(.92)}30%{opacity:1;transform:scale(1.12)}100%{opacity:0;transform:scale(1.24)}}.ces-ag-effort-value.is-glowing::before{animation:ces-text-bloom .4s cubic-bezier(.16,1,.3,1) forwards}.ces-ag-effort-value.is-glowing::after{animation:ces-glow-flash .4s cubic-bezier(.16,1,.3,1) forwards}@media (prefers-reduced-motion:reduce){:root:not([data-ag-cs-ignore-rm=\'1\']) :is(.ces-panel-shaking,.ces-ag-effort-value.is-glowing,.ces-ag-effort-value.is-glowing::before,.ces-ag-effort-value.is-glowing::after,.ces-ag-effort-value.ces-text-rise,.ces-ag-effort-value.is-claude-changing){animation:none!important}}html[data-ces-slider-ready=\'1\'] [data-ces-hide-panel=\'1\'],html[data-ces-slider-ready=\'1\'] [data-ag-cs-orch-l3=\'1\']{display:none!important;visibility:hidden!important;pointer-events:none!important;opacity:0!important}html[data-ces-slider-ready=\'1\'] [role=\'menuitem\'][data-ces-effort-group-item=\'1\']>span.shrink-0:last-child,html[data-ces-slider-ready=\'1\'] [data-ces-orch-row=\'1\']>svg:last-child:not(:first-child):not(.lucide-check),html[data-ces-slider-ready=\'1\'] [data-ces-orch-row=\'1\']>span[data-ces-has-icon=\'1\']:last-child:not(:first-child),html[data-ces-slider-ready=\'1\'] [data-ces-orch-row=\'1\']>:is(div,span):last-child>svg:last-child:not(.lucide-check){display:none!important}html[data-ces-slider-ready=\'1\'] [role=\'menuitem\'][data-ces-effort-group-item=\'1\']>.group-hover\\\\:hidden{display:flex!important}[role=\'menuitem\'][data-ces-model-selected=\'true\'],[data-ces-orch-row=\'1\'][data-ces-model-selected=\'true\']{background:rgba(148,163,184,.14)}.ces-set{position:fixed;z-index:2147483646;width:268px;padding:12px;border-radius:10px;background:rgba(24,24,28,.96);color:#f4f4f6;border:1px solid rgba(255,255,255,.12);box-shadow:0 12px 32px rgba(0,0,0,.55);backdrop-filter:blur(12px);font-family:system-ui,-apple-system,BlinkMacSystemFont,\'Segoe UI\',sans-serif;font-size:12px;box-sizing:border-box;user-select:none}.ces-set-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid rgba(255,255,255,.08);font-weight:600;font-size:12.5px}.ces-set-ver{font-size:11px;font-weight:400;opacity:.55}.ces-set-group{margin-bottom:10px}.ces-set-label{margin-bottom:5px;font-size:11px;opacity:.72}.ces-set-opts{display:flex;gap:4px}.ces-set-opt{flex:1;padding:5px 6px;border-radius:6px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.04);color:#d4d4d8;font-size:11.5px;cursor:pointer;text-align:center;transition:background-color .12s ease,border-color .12s ease,color .12s ease}.ces-set-opt:hover{background:rgba(255,255,255,.1);color:#fff}.ces-set-opt.is-on{background:rgba(241,245,249,.26);border-color:rgba(248,250,252,.78);color:#fff;font-weight:600}.ces-set-actions{display:flex;gap:6px;margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,.08)}.ces-set-btn{flex:1;padding:5px 8px;border-radius:6px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.06);color:#e4e4e7;font-size:11px;cursor:pointer}.ces-set-btn:hover{background:rgba(255,255,255,.14)}[data-testid=\'model-selector-panel\'] .ces-ag-section[data-effort-slot=\'true\']{grid-template-rows:auto auto}[data-testid=\'model-selector-panel\'] .ces-ag-section[data-effort-slot=\'true\']>[role=\'separator\']{grid-row:1;grid-column:1}[data-testid=\'model-selector-panel\'] .ces-ag-section[data-effort-slot=\'true\']>:is(.ces-ag-effort-row,[data-testid=\'orchestrator-effort-bar\']){grid-row:2!important;grid-column:1!important}html[data-ag-cs-style][data-ag-cs-win-blur=\'1\'] :is(.ces-star,.ces-energy__sweep){animation-play-state:paused!important}html[data-ag-cs-style][data-ag-cs-perf-mode=\'performance\'] :is(.ces-star,.ces-energy__sweep){animation-timing-function:steps(24)!important}html[data-ag-cs-style]:is([data-ag-cs-win-blur=\'1\'],[data-ag-cs-perf-mode=\'performance\'],[data-ag-cs-motion=\'off\']) .ces-set{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:rgba(24,24,28,.99)}";';
+
+    if (!/^var SLIDER_CSS = ".*";$/m.test(out)) {
+      throw new Error('SLIDER_CSS line not found in upstream-client.js');
+    }
+    out = out.replace(/^var SLIDER_CSS = ".*";$/m, () => silverSliderCss);
+
+    out = replaceExact(
+      out,
+      'function applyVisualPct(snap, effectivePct, showIdx) {\nlastSnap = snap;\nvar p = clamp01(effectivePct), count = snap.count, safeIdx = Math.max(0, Math.min(Math.max(0, count - 1), showIdx));\nvar levelItem = snap.levels[safeIdx], label = levelItem ? levelItem.label : "", theme = snap.theme || "codex";\n_sa(rootEl, "data-theme", theme);',
+      'var _starsInited = false;\nfunction applyVisualPct(snap, effectivePct, showIdx) {\nlastSnap = snap;\nvar p = clamp01(effectivePct), count = snap.count, safeIdx = Math.max(0, Math.min(Math.max(0, count - 1), showIdx));\nvar levelItem = snap.levels[safeIdx], label = levelItem ? levelItem.label : "", theme = snap.theme || "codex";\nif (!dragging) {\n_sa(rootEl, "data-theme", theme);',
+      'applyVisualPct start'
+    );
+
+    out = replaceExact(
+      out,
+      'if (snap.locked) { if (!trackEl.classList.contains("is-locked")) trackEl.classList.add("is-locked"); }\nelse if (trackEl.classList.contains("is-locked")) trackEl.classList.remove("is-locked");\nvar curTone = resolvePrismAccentTone(doc, win), motOff = isPrismMotionOff(doc, win);\nvar offsetCss = knobOffsetOf(p, KNOB_RADIUS), fillBg = fillBackgroundFor(p, snap.energyStart, snap.energyEnd, snap.isClaude, curTone);\nif (offsetCss !== _lastFillCss) { _lastFillCss = offsetCss; trackEl.style.setProperty("--ces-fill", offsetCss); fillEl.style.setProperty("--ces-fill", offsetCss); energyEl.style.setProperty("--ces-fill", offsetCss); starsEl.style.setProperty("--ces-fill", offsetCss); knobEl.style.setProperty("--ces-fill", offsetCss); }\nif (fillBg !== _lastFillBg) { _lastFillBg = fillBg; trackEl.style.setProperty("--ces-fill-bg", fillBg); }\nvar kW = dragging ? (_dLW || trackEl.clientWidth || (dragTrackRect && dragTrackRect.width) || 0) : 0;',
+      [
+        'if (snap.locked) { if (!trackEl.classList.contains("is-locked")) trackEl.classList.add("is-locked"); }',
+        'else if (trackEl.classList.contains("is-locked")) trackEl.classList.remove("is-locked");',
+        '}',
+        'var curTone = resolvePrismAccentTone(doc, win), motOff = isPrismMotionOff(doc, win);',
+        'var kW = dragging ? (_dLW || trackEl.clientWidth || (dragTrackRect && dragTrackRect.width) || 0) : 0;',
+        'var offsetCss = kW > 0 ? (KNOB_RADIUS + (kW - KNOB_RADIUS * 2) * p).toFixed(1) + "px" : knobOffsetOf(p, KNOB_RADIUS);',
+        'var fillBg = fillBackgroundFor(p, snap.energyStart, snap.energyEnd, snap.isClaude, curTone);',
+        'if (offsetCss !== _lastFillCss) { _lastFillCss = offsetCss; rootEl.style.setProperty("--ces-fill", offsetCss); }',
+        'if (fillBg !== _lastFillBg) { _lastFillBg = fillBg; trackEl.style.setProperty("--ces-fill-bg", fillBg); }',
+      ].join('\n'),
+      'applyVisualPct fill'
+    );
+
+    out = replaceExact(
+      out,
+      [
+        'if (Math.abs(energy - _lastEng) > 1e-5 || slowdown !== _lastSlow) {',
+        '_lastEng = energy; _lastSlow = slowdown;',
+        '_sa(rootEl, "data-energy", energy > 0 ? "1" : "0");',
+        'var eStr = String(Math.round(energy * 1000) / 1000);',
+        'rootEl.style.setProperty("--ces-energy", eStr);',
+        'trackEl.style.setProperty("--ces-energy", eStr);',
+        'energyEl.style.setProperty("--ces-energy", eStr);',
+        'var slo = String(starLayerOpacityFor(energy)), vc = Math.round(energy * PARTICLES.length), sf = speedFor(p, snap.energyStart);',
+        'trackEl.style.setProperty("--ces-star-opacity", slo);',
+        'starsEl.style.setProperty("--ces-star-opacity", slo);',
+        'starsEl.style.opacity = slo;',
+        'starsEl.setAttribute("data-count", String(vc));',
+        'for (var i = 0; i < starNodes.length; i += 1) {',
+        'var st = starNodes[i].el.style, dur = starDurationFor(i, sf) * slowdown;',
+        'st.display = i < vc ? "" : "none";',
+        'st.animationDuration = dur.toFixed(3) + "s";',
+        'st.animationDelay = starDelayFor(i, dur).toFixed(3) + "s";',
+        '}',
+        '}',
+      ].join('\n'),
+      [
+        'if (!_starsInited || slowdown !== _lastSlow) {',
+        '_starsInited = true; _lastSlow = slowdown;',
+        'for (var i = 0; i < starNodes.length; i += 1) {',
+        'var st0 = starNodes[i].el.style, dur0 = starDurationFor(i, 1.35) * slowdown;',
+        'st0.display = "";',
+        'st0.animationDuration = dur0.toFixed(3) + "s";',
+        'st0.animationDelay = starDelayFor(i, dur0).toFixed(3) + "s";',
+        '}',
+        '}',
+        'if (Math.abs(energy - _lastEng) > 0.008) {',
+        '_lastEng = energy;',
+        '_sa(rootEl, "data-energy", energy > 0.005 ? "1" : "0");',
+        'var eStr = energy.toFixed(3);',
+        'rootEl.style.setProperty("--ces-energy", eStr);',
+        'var slo = String(starLayerOpacityFor(energy));',
+        'rootEl.style.setProperty("--ces-star-opacity", slo);',
+        'starsEl.style.opacity = slo;',
+        '}',
+      ].join('\n'),
+      'applyVisualPct stars'
+    );
+
+    out = replaceExact(
+      out,
+      'var snap = readSeatSnapshot(), m = ensureMotion(snap), params = motionParamsForMode(motionMode(win, null, doc));',
+      'var snap = lastSnap || readSeatSnapshot(), m = ensureMotion(snap), params = motionParamsForMode(motionMode(win, null, doc));',
+      'stepFrame lastSnap'
+    );
+
+    out = replaceExact(
+      out,
+      'if (valEl.style && valEl.style.setProperty) valEl.style.setProperty("--ces-glow-color", isClaude ? "rgba(196, 181, 253, 0.9)" : "rgba(168, 85, 247, 0.9)");',
+      'var isMonoTone = resolvePrismAccentTone(doc, win) === "mono";\nif (valEl.style && valEl.style.setProperty) valEl.style.setProperty("--ces-glow-color", isMonoTone ? "rgba(203, 213, 225, 0.85)" : isClaude ? "rgba(196, 181, 253, 0.9)" : "rgba(168, 85, 247, 0.9)");',
+      'triggerMaxEffects mono glow'
+    );
+
+    if (dryRun) {
+      console.log('[dry-run] Would patch upstream-client.js');
+    } else {
+      writeWithEol(sliderPath, out, eol);
+      sliderChanged = true;
+      console.log('[patch] Patched upstream-client.js (GPU clip-path drag + platinum-silver mono palette).');
+    }
+  }
+}
+
+if (dryRun) process.exit(0);
+
+// 3. Validate syntax with `node --check`
+for (const file of [pickerPath, sliderPath]) {
+  execFileSync(process.execPath, ['--check', file], { stdio: 'inherit' });
+}
+console.log('[patch] Syntax check passed for patched obsidian-prism modules.');
+
+// 4. Refresh detached obsidian-prism daemon (never touches Antigravity.exe)
+if (!noRestart && (pickerChanged || sliderChanged)) {
+  const pidPath = join(prismDir, '.daemon.pid');
+  const cachePath = join(prismDir, '.bundle-cache.json');
+  if (existsSync(pidPath)) {
+    const oldPid = Number(readFileSync(pidPath, 'utf8').trim());
+    if (Number.isInteger(oldPid) && oldPid > 0) {
+      try {
+        process.kill(oldPid);
+        console.log(`[daemon] Stopped previous obsidian-prism daemon PID ${oldPid}`);
+      } catch {}
+    }
+    try { rmSync(pidPath, { force: true }); } catch {}
+  }
+  if (existsSync(cachePath)) {
+    rmSync(cachePath, { force: true });
+    console.log('[daemon] Cleared .bundle-cache.json');
+  }
+
+  const breakawayPath = join(prismDir, 'src', 'platform', 'breakaway-spawn.cjs');
+  const daemonMain = join(prismDir, 'sidecars', 'daemon', 'main.mjs');
+  if (existsSync(breakawayPath) && existsSync(daemonMain)) {
+    const { spawnBreakawayNodeProcess } = require(breakawayPath);
+    spawnBreakawayNodeProcess(process.execPath, [daemonMain], { cwd: prismDir });
+    console.log('[daemon] Respawned detached obsidian-prism daemon.');
+  }
+}

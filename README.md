@@ -1,0 +1,78 @@
+# Antigravity Platinum UI Skill
+
+一套开箱即用、可跨设备一键复现的 **Google Antigravity 2.0 高级白银 + 蓝银遥测** 桌面美化与交互优化 Skill。
+
+在保持原生浅色画布（`#F9F9F9`）与侧栏底色不变的前提下，将 **Agy Powertools** 与 **Obsidian Prism** 无冲突融合，并附带零延迟模型切换、GPU 丝滑推理滑条和全套拉丝白银样式。
+
+## 核心特性
+
+| 模块 | 效果说明 |
+| :--- | :--- |
+| **原生画布 + 零彩虹白银光效** | 保留原生 `#F9F9F9` 底色与侧栏，去除所有彩虹/杀马特 RGB 扫光与加载环，统一为拉丝铂银高光、轻透底部白银雾与清晰 ASCII 背景字符波纹（深浅双色自适应） |
+| **珠白浮雕气泡与侧栏卡片** | 已发送用户消息气泡与侧栏当前激活会话共享珠白浮雕渐变 + 顶部微银高光 + `1px` 拉丝银边；运行中会话呈现克制的 `1.25px / 1.5px` 钛银呼吸边 |
+| **不透明高反差正文块** | 引用块（`blockquote`）、代码块、表格和提示卡全部实体化防透字，底层字符波纹不再干扰阅读 |
+| **蓝银遥测与上下文适配** | 保留左侧 `Powertools` + `进行中` 分组、右侧 3D 粒子球任务进度与 `当前额度`；底栏去除冗余配额环，将 `tok/s` 速率、上下文环及上下文弹窗统一为通透宝石蓝 + 铂银色阶 |
+| **四宠同台像素挂件** | 输入框顶部同时挂载 **Claude 蟹 + Gemini 猫 + GPT 白龙 + DeepSeek 蓝鲸** 四只可交互像素挂件 |
+| **交互与性能补丁** | 修复模型选择框 420ms 点击延迟（点击即开，点击 `10Ne` 键帽仍直开周期表）；推理等级滑条改为 GPU `clip-path` 零重排渲染，彻底消除拖动卡顿并升级为亮白银星云渐变 |
+| **舒适中文排版** | 自动下载安装 **HarmonyOS Sans SC** 四字重（Light / Regular / Medium / Bold）到当前用户字体目录（免管理员权限），搭配 Consolas 等宽代码字体 |
+
+## 快速安装
+
+### 方式 1：让 Antigravity Agent 自动安装
+
+将该仓库克隆到全局 Skill 目录后，直接对 Antigravity 说「帮我运行 `antigravity-platinum-ui` 完成界面配置」：
+
+```powershell
+git clone https://github.com/water131t-ux/antigravity-platinum-ui.git "$env:USERPROFILE\.gemini\config\skills\antigravity-platinum-ui"
+```
+
+### 方式 2：PowerShell 一键脚本
+
+```powershell
+git clone https://github.com/water131t-ux/antigravity-platinum-ui.git
+cd antigravity-platinum-ui
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install.ps1
+```
+
+常用参数：
+- `-SkipUpstream`：本机已装好 `agy-powertools` 与 `obsidian-prism` 时，仅覆盖主题、预设与补丁。
+- `-SkipFonts`：跳过下载安装 HarmonyOS Sans SC 字体。
+- `-DryRun`：仅预览执行步骤，不写入文件。
+
+安装完成后重启一次 Antigravity（若为首次安装插件），然后运行实时校验：
+
+```powershell
+node .\scripts\verify-live.mjs
+```
+
+## 目录结构
+
+```text
+antigravity-platinum-ui/
+├── SKILL.md                        # Antigravity Skill 规范与操作指引
+├── README.md                       # 项目介绍与快速使用
+├── LICENSE                         # GPL-3.0 开源协议
+├── THIRD_PARTY_NOTICES.md          # 上游项目署名与协议说明
+├── resources/
+│   ├── custom.css                  # 白银质感 + 蓝银遥测完整自定义样式
+│   ├── powertools-preset.json      # 脱敏的 Agy Powertools 外观与遥测预设（非破坏性合并）
+│   └── prism-config.json           # 与 Powertools 零冲突的 Obsidian Prism 预设
+├── scripts/
+│   ├── install.ps1                 # Windows 一键总控安装脚本
+│   ├── install-fonts.ps1           # HarmonyOS Sans SC 四字重用户态安装脚本
+│   ├── apply-presets.mjs           # 配置安全合并、CSS 部署与代理启动器 CDP 参数补齐
+│   ├── apply-prism-patches.mjs     # 幂等补丁脚本（0ms 模型菜单 + GPU 丝滑白银滑条 + 重启守护进程）
+│   └── verify-live.mjs             # CDP 实时 DOM / 样式 / 四宠挂载验收脚本
+└── references/
+    └── architecture.md             # 双插件共存边界、CSS 优先级与二次定制手册
+```
+
+## 开源致谢与协议
+
+本项目自身代码及对 `obsidian-prism` 的局部补丁以 **GPL-3.0** 协议发布，不包含任何上游插件二进制或私有凭据，安装时直接从官方上游仓库拉取：
+
+- [WhiteBr1ck/agy-powertools](https://github.com/WhiteBr1ck/agy-powertools) — MIT License
+- [RMvdesi/obsidian-prism](https://github.com/RMvdesi/obsidian-prism) — GPL-3.0 License
+- **HarmonyOS Sans SC** — Huawei HarmonyOS Sans Font License（下载源：`ajacocks/harmonyos-sans-font`）
+
+详见 [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)。

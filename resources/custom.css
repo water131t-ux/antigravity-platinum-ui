@@ -1,0 +1,619 @@
+/* ==========================================================================
+   1. Typography: HarmonyOS Sans SC for UI/Chat + Crisp Monospace for Code
+   ========================================================================== */
+html[data-agy-custom-font],
+html[data-agy-custom-font] body {
+  --font-mono: "Consolas", "HarmonyOS Sans SC", ui-monospace, monospace !important;
+  --ag-cs-mono-stack: "Consolas", "HarmonyOS Sans SC", ui-monospace, monospace !important;
+  --editor-font-family: var(--font-mono) !important;
+  --vscode-editor-font-family: var(--font-mono) !important;
+}
+
+html[data-agy-custom-font] body {
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+html[data-agy-compact] [data-testid="agent-response"] :is(p, li, blockquote) {
+  line-height: 1.5 !important;
+}
+
+/* ==========================================================================
+   2. Sterling White-Silver Tokens & Pearl Surfaces (Native Original Canvas)
+   ========================================================================== */
+/* Crisp bright chrome-silver rings & high-clarity ripple ink on original #F9F9F9 canvas */
+html[data-agy-custom-font][data-ag-cs-style][data-ag-cs-accent="mono"]:not(.dark),
+html[data-agy-custom-font][data-ag-cs-style][data-ag-cs-accent="mono"]:not(.dark) > body {
+  --ag-cs-ripple-ink: #64748B !important;
+  --ag-cs-ripple-wave: #334155 !important;
+  --_rr: conic-gradient(#94A3B8, #FFFFFF 105deg, #CBD5E1 190deg, #64748B 285deg, #94A3B8) !important;
+  --_x4: conic-gradient(#94A3B8, #FFFFFF 110deg, #CBD5E1 195deg, #64748B 290deg, #94A3B8) !important;
+  --_rb: linear-gradient(#FFFFFF, #CBD5E1 46%, #94A3B8) !important;
+  --_sb: linear-gradient(#CBD5E1, #94A3B8) !important;
+  --_sg: 0 0 8px rgba(148, 163, 184, 0.55) !important;
+  --_cb: #CBD5E1 !important;
+  --_cs: 0 0 8px rgba(255, 255, 255, 0.95), 0 0 4px rgba(100, 116, 139, 0.55) !important;
+}
+
+html.dark[data-agy-custom-font][data-ag-cs-style][data-ag-cs-accent="mono"],
+html.dark[data-agy-custom-font][data-ag-cs-style][data-ag-cs-accent="mono"] > body {
+  --_rr: conic-gradient(#94A3B8, #E2E8F0 140deg, #FFFFFF 240deg, #CBD5E1 315deg, #94A3B8) !important;
+  --_x4: conic-gradient(#94A3B8, #E2E8F0 130deg, #FFFFFF 230deg, #CBD5E1 315deg, #94A3B8) !important;
+  --_sb: linear-gradient(#FFFFFF, #CBD5E1) !important;
+  --_sg: 0 0 9px rgba(248, 250, 252, 0.58) !important;
+}
+
+/* Matching Sidebar Active Card: Luminous Pearl-White Machined Silver User Message Bubbles */
+html[data-agy-user-bubble]:not(.dark) [data-testid="user-input-step"] .agy-user-bubble-frame {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+html[data-agy-user-bubble]:not(.dark) [data-testid="user-input-step"] :is([data-testid="user-message-bubble"], .agy-user-bubble) {
+  background-color: #FFFFFF !important;
+  background-image:
+    radial-gradient(54% 14px at 62% 0%, rgba(148, 163, 184, 0.24) 0%, transparent 100%),
+    linear-gradient(95deg, #FFFFFF 0%, #F6F8FC 62%, #EAEFF6 100%) !important;
+  border: 1px solid rgba(148, 163, 184, 0.38) !important;
+  border-radius: 16px !important;
+  box-shadow:
+    inset 0 1px 0 #FFFFFF,
+    inset 0 0 12px -6px rgba(148, 163, 184, 0.22),
+    0 2px 10px -3px rgba(15, 23, 42, 0.09),
+    0 1px 2px rgba(15, 23, 42, 0.04) !important;
+  color: #0F172A !important;
+  text-shadow: none !important;
+}
+
+html.dark[data-agy-user-bubble] [data-testid="user-input-step"] :is([data-testid="user-message-bubble"], .agy-user-bubble) {
+  background-color: #1A1F28 !important;
+  background-image:
+    radial-gradient(54% 16px at 62% 0%, rgba(226, 232, 240, 0.16) 0%, transparent 100%),
+    linear-gradient(95deg, rgba(255, 255, 255, 0.11) 0%, rgba(226, 232, 240, 0.05) 100%) !important;
+  border: 1px solid rgba(226, 232, 240, 0.22) !important;
+  border-radius: 16px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 3px 12px -3px rgba(0, 0, 0, 0.32) !important;
+  color: #F8FAFC !important;
+}
+
+/* Opaque High-Contrast Content Blocks (Blockquotes, Alerts, Code Blocks, Tables)
+   Completely blocks background ASCII ripple bleed-through & contrasts cleanly with #F9F9F9 */
+html[data-agy-custom-font][data-ag-cs-style][data-ag-cs-theme="light"]:not(.dark) body :is([data-testid="planner-response-text"], [data-testid="agent-response"], [data-testid="artifact-view"]) :is(blockquote, .markdown-alert) {
+  background-color: #ECEFF5 !important;
+  background-image: linear-gradient(180deg, #F1F4F9 0%, #E7ECF3 100%) !important;
+  border: 1px solid rgba(100, 116, 139, 0.26) !important;
+  border-radius: 10px !important;
+  padding: 10px 16px 10px 17px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 1px 3px rgba(15, 23, 42, 0.05) !important;
+  color: #0F172A !important;
+}
+
+html[data-agy-custom-font][data-ag-cs-style][data-ag-cs-theme="light"]:not(.dark) body :is([data-testid="planner-response-text"], [data-testid="agent-response"], [data-testid="artifact-view"]) :is(blockquote, .markdown-alert)::before {
+  left: 0 !important;
+  top: 7px !important;
+  bottom: 7px !important;
+  width: 3px !important;
+  border-radius: 0 3px 3px 0 !important;
+  background: linear-gradient(180deg, #64748B 0%, #334155 100%) !important;
+}
+
+html.dark[data-agy-custom-font][data-ag-cs-style] body :is([data-testid="planner-response-text"], [data-testid="agent-response"], [data-testid="artifact-view"]) :is(blockquote, .markdown-alert) {
+  background-color: #171B23 !important;
+  background-image: linear-gradient(180deg, #1B2029 0%, #151921 100%) !important;
+  border: 1px solid rgba(226, 232, 240, 0.16) !important;
+  border-radius: 10px !important;
+  padding: 10px 16px 10px 17px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 2px 8px rgba(0, 0, 0, 0.24) !important;
+  color: #F1F5F9 !important;
+}
+
+html.dark[data-agy-custom-font][data-ag-cs-style] body :is([data-testid="planner-response-text"], [data-testid="agent-response"], [data-testid="artifact-view"]) :is(blockquote, .markdown-alert)::before {
+  left: 0 !important;
+  top: 7px !important;
+  bottom: 7px !important;
+  width: 3px !important;
+  border-radius: 0 3px 3px 0 !important;
+  background: linear-gradient(180deg, #F8FAFC 0%, #94A3B8 100%) !important;
+}
+
+/* Opaque code blocks & tables in Light mode so background ASCII never bleeds through */
+html[data-agy-custom-font][data-ag-cs-style][data-ag-cs-theme="light"]:not(.dark) body :is([data-testid="planner-response-text"], [data-testid="agent-response"], [data-testid="artifact-view"]) :is(pre:not([data-ag-cs-rich-pre="1"]), pre > div:is(.border, .bg-muted)) {
+  background-color: #EEF2F7 !important;
+  border: 1px solid rgba(100, 116, 139, 0.24) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.80), 0 1px 3px rgba(15, 23, 42, 0.04) !important;
+}
+
+html[data-agy-custom-font][data-ag-cs-style][data-ag-cs-theme="light"]:not(.dark) body :is(.agy-md-table.md-table-frame, .md-table-host > .md-table-scroll, [data-testid="agent-response"] table:not(.md-table-el)) {
+  background-color: #FFFFFF !important;
+  border: 1px solid rgba(100, 116, 139, 0.24) !important;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.05) !important;
+}
+
+html[data-agy-custom-font][data-ag-cs-style][data-ag-cs-theme="light"]:not(.dark) body :is(.agy-md-table, [data-testid="agent-response"] table) th {
+  background-color: #EEF2F7 !important;
+  color: #0F172A !important;
+}
+
+html[data-agy-custom-font][data-ag-cs-style][data-ag-cs-theme="light"]:not(.dark) body :is(.agy-callout, .agy-tip-card) {
+  background-color: #EEF2F7 !important;
+  border: 1px solid rgba(100, 116, 139, 0.26) !important;
+  color: #0F172A !important;
+}
+
+/* Crisp opaque ceramic composer card with refined silver border on native #F9F9F9 */
+html[data-ag-cs-style][data-ag-cs-composer="on"]:not(.dark) .surface-composer-card {
+  background-color: #FFFFFF !important;
+  background-image: linear-gradient(180deg, #FFFFFF 0%, #F7F9FC 100%) !important;
+  border: 1px solid rgba(100, 116, 139, 0.34) !important;
+  box-shadow: inset 0 1px 0 #FFFFFF, 0 8px 26px -10px rgba(15, 23, 42, 0.11), 0 1px 3px rgba(15, 23, 42, 0.05) !important;
+}
+
+html[data-ag-cs-style][data-ag-cs-composer="on"]:not(.dark) .surface-composer-card:focus-within {
+  border-color: rgba(100, 116, 139, 0.50) !important;
+  box-shadow: inset 0 1px 0 #FFFFFF, 0 10px 28px -10px rgba(71, 85, 105, 0.14), 0 0 0 3px rgba(148, 163, 184, 0.15) !important;
+}
+
+/* ==========================================================================
+   3. Bright Mirror-Silver Model Selector Pill & 10Ne Sterling Keycap
+   ========================================================================== */
+html[data-agy-custom-font][data-ag-cs-style][data-ag-cs-composer="on"] body .agy-composer-footer [data-testid="model-selector-trigger"] {
+  height: 28px !important;
+  min-height: 28px !important;
+  padding: 0 10px 0 7px !important;
+  gap: 6px !important;
+  border-radius: 9px !important;
+  background-color: #FFFFFF !important;
+  background-image: linear-gradient(180deg, #FFFFFF 0%, #F4F7FB 100%) !important;
+  border: 1px solid rgba(148, 163, 184, 0.38) !important;
+  box-shadow: inset 0 1px 0 #FFFFFF, 0 1px 3px rgba(15, 23, 42, 0.05) !important;
+  color: #1E293B !important;
+  font-size: 12.5px !important;
+  font-weight: 500 !important;
+  letter-spacing: -0.005em !important;
+  flex-shrink: 0 !important;
+}
+
+html[data-agy-custom-font][data-ag-cs-style][data-ag-cs-composer="on"] body .agy-composer-footer [data-testid="model-selector-trigger"]:not(:disabled):hover,
+html[data-agy-custom-font][data-ag-cs-style][data-ag-cs-composer="on"] body .agy-composer-footer [data-testid="model-selector-trigger"][aria-expanded="true"] {
+  background-color: #FFFFFF !important;
+  background-image: linear-gradient(180deg, #FFFFFF 0%, #F8FAFC 100%) !important;
+  border-color: rgba(100, 116, 139, 0.54) !important;
+  box-shadow: inset 0 1px 0 #FFFFFF, 0 0 0 2px rgba(203, 213, 225, 0.42), 0 3px 10px -2px rgba(100, 116, 139, 0.22) !important;
+  color: #0F172A !important;
+}
+
+html.dark[data-agy-custom-font][data-ag-cs-style][data-ag-cs-composer="on"] body .agy-composer-footer [data-testid="model-selector-trigger"] {
+  background-color: rgba(255, 255, 255, 0.065) !important;
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.11) 0%, rgba(255, 255, 255, 0.04) 100%) !important;
+  border: 1px solid rgba(241, 245, 249, 0.20) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 1px 3px rgba(0, 0, 0, 0.28) !important;
+  color: #F1F5F9 !important;
+}
+
+html.dark[data-agy-custom-font][data-ag-cs-style][data-ag-cs-composer="on"] body .agy-composer-footer [data-testid="model-selector-trigger"]:not(:disabled):hover,
+html.dark[data-agy-custom-font][data-ag-cs-style][data-ag-cs-composer="on"] body .agy-composer-footer [data-testid="model-selector-trigger"][aria-expanded="true"] {
+  background-color: rgba(255, 255, 255, 0.11) !important;
+  background-image: none !important;
+  border-color: rgba(248, 250, 252, 0.42) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 2px 12px -2px rgba(226, 232, 240, 0.28) !important;
+  color: #FFFFFF !important;
+}
+
+/* Prevent premature clipping of full model + effort label on wide/2K composers */
+html[data-agy-custom-font][data-ag-cs-style][data-ag-cs-composer="on"] body .agy-composer-footer:not([data-t~="1"]):not([data-t~="2"]) > div:nth-child(1) > div.flex > div.flex > div.no-focus-agent-input,
+html[data-agy-custom-font][data-ag-cs-style][data-ag-cs-composer="on"] body .agy-composer-footer:not([data-t~="1"]):not([data-t~="2"]) > div:nth-child(1) > div.flex > div.flex > div.no-focus-agent-input > div {
+  flex: 0 0 auto !important;
+  overflow: visible !important;
+}
+
+/* Bright sterling-silver machined element keycap */
+[data-testid="model-selector-trigger"] .ag-pp-mini-keycap {
+  height: 18px !important;
+  padding: 0 5.5px !important;
+  margin: 0 1px 0 0 !important;
+  border-radius: 5px !important;
+  gap: 1px !important;
+  background: linear-gradient(180deg, #FFFFFF 0%, #EBEEF4 100%) !important;
+  border: 1px solid rgba(148, 163, 184, 0.44) !important;
+  box-shadow: inset 0 1px 0 #FFFFFF, 0 1px 0 rgba(15, 23, 42, 0.05) !important;
+  color: #334155 !important;
+  font-weight: 600 !important;
+}
+
+[data-testid="model-selector-trigger"] .ag-pp-mini-keycap .ag-pp-mk-z {
+  opacity: 0.60 !important;
+  font-size: 8.5px !important;
+  font-weight: 500 !important;
+}
+
+[data-testid="model-selector-trigger"] .ag-pp-mini-keycap .ag-pp-mk-sym {
+  font-size: 9.5px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.01em !important;
+}
+
+html.dark [data-testid="model-selector-trigger"] .ag-pp-mini-keycap {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.20) 0%, rgba(226, 232, 240, 0.10) 100%) !important;
+  border: 1px solid rgba(248, 250, 252, 0.34) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.20) !important;
+  color: #F8FAFC !important;
+}
+
+/* Luminous sterling-silver model brand glyph */
+html[data-agy-custom-font][data-ag-cs-style][data-ag-cs-accent="mono"] body .ag-cs-model-glyph,
+html[data-agy-custom-font][data-ag-cs-style][data-ag-cs-accent="mono"] body .ag-cs-model-glyph[data-mono="1"] {
+  --glyph-color: #7C8BA1 !important;
+  --glyph-color-hi: #64748B !important;
+  --glyph-glow: rgba(148, 163, 184, 0.48) !important;
+  color: #64748B !important;
+}
+
+html.dark[data-agy-custom-font][data-ag-cs-style][data-ag-cs-accent="mono"] body .ag-cs-model-glyph,
+html.dark[data-agy-custom-font][data-ag-cs-style][data-ag-cs-accent="mono"] body .ag-cs-model-glyph[data-mono="1"] {
+  --glyph-color: #E2E8F0 !important;
+  --glyph-color-hi: #FFFFFF !important;
+  --glyph-glow: rgba(255, 255, 255, 0.55) !important;
+  color: #F8FAFC !important;
+}
+
+html[data-agy-custom-font][data-ag-cs-style][data-ag-cs-accent="mono"] body .ag-cs-model-glyph[data-tier="xhigh"] {
+  filter: drop-shadow(0 0 3px rgba(148, 163, 184, 0.45)) !important;
+}
+
+html[data-agy-custom-font][data-ag-cs-style][data-ag-cs-accent="mono"] body .ag-cs-model-glyph[data-mono="1"] .ag-cs-glyph-body,
+html[data-agy-custom-font][data-ag-cs-style][data-ag-cs-accent="mono"] body .ag-cs-model-glyph .ag-cs-glyph-body {
+  fill: #64748B !important;
+}
+
+html.dark[data-agy-custom-font][data-ag-cs-style][data-ag-cs-accent="mono"] body .ag-cs-model-glyph[data-mono="1"] .ag-cs-glyph-body,
+html.dark[data-agy-custom-font][data-ag-cs-style][data-ag-cs-accent="mono"] body .ag-cs-model-glyph .ag-cs-glyph-body {
+  fill: #FFFFFF !important;
+}
+
+html[data-agy-custom-font][data-ag-cs-style][data-ag-cs-accent="mono"] body .ag-cs-model-glyph .ag-cs-glyph-orbit {
+  stroke: rgba(148, 163, 184, 0.72) !important;
+  stroke-width: 1.05 !important;
+}
+
+html[data-agy-custom-font][data-ag-cs-style][data-ag-cs-accent="mono"] body .ag-cs-model-glyph .ag-cs-glyph-sat.is-a {
+  fill: #94A3B8 !important;
+}
+
+html[data-agy-custom-font][data-ag-cs-style][data-ag-cs-accent="mono"] body .ag-cs-model-glyph .ag-cs-glyph-sat.is-b {
+  fill: #CBD5E1 !important;
+}
+
+html.dark[data-agy-custom-font][data-ag-cs-style][data-ag-cs-accent="mono"] body .ag-cs-model-glyph .ag-cs-glyph-sat.is-a {
+  fill: #FFFFFF !important;
+}
+
+html.dark[data-agy-custom-font][data-ag-cs-style][data-ag-cs-accent="mono"] body .ag-cs-model-glyph .ag-cs-glyph-sat.is-b {
+  fill: #CBD5E1 !important;
+}
+
+/* Crisp silver-slate effort text inside trigger & dropdown */
+[data-testid="model-selector-trigger"] [data-ces-part="trigger-effort"],
+[data-testid="model-selector-panel"] .ces-ag-effort-value {
+  color: #526075 !important;
+  font-weight: 500 !important;
+}
+
+html.dark [data-testid="model-selector-trigger"] [data-ces-part="trigger-effort"],
+html.dark [data-testid="model-selector-panel"] .ces-ag-effort-value {
+  color: #F1F5F9 !important;
+}
+
+/* ==========================================================================
+   4. Bright Chrome White-Silver Lighting & Crisp Background Flow on #F9F9F9
+   ========================================================================== */
+/* Boost ASCII background glyph ripple clarity on the native #F9F9F9 canvas */
+html[data-agy-custom-font][data-ag-cs-style]:not(.dark) body .ag-cs-ripple-canvas {
+  opacity: 1 !important;
+  filter: contrast(1.18) !important;
+}
+
+html.dark[data-agy-custom-font][data-ag-cs-style] body .ag-cs-ripple-canvas {
+  opacity: 0.90 !important;
+}
+
+/* Airy, luminous platinum-silver bottom horizon mist on native #F9F9F9 (zero dark/sooty cast) */
+html[data-agy-custom-font][data-ag-cs-style] body .ag-cs-conv-aura-host {
+  height: 26% !important;
+  opacity: 0.64 !important;
+  -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.88) 0%, rgba(0, 0, 0, 0.44) 50%, transparent 100%) !important;
+  mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.88) 0%, rgba(0, 0, 0, 0.44) 50%, transparent 100%) !important;
+}
+
+html[data-agy-custom-font][data-ag-cs-style]:not(.dark) body .ag-cs-conv-aura-host {
+  filter: saturate(0.24) brightness(2.05) contrast(0.88) !important;
+}
+
+html.dark[data-agy-custom-font][data-ag-cs-style] body .ag-cs-conv-aura-host {
+  opacity: 0.92 !important;
+  filter: saturate(0.08) brightness(1.20) !important;
+}
+
+/* Composer working beam -> bright chrome white-silver core with crisp metallic halo on #F9F9F9 */
+html:not(.dark) .agy-beam-canvas {
+  filter: saturate(0.08) brightness(1.58) contrast(1.28) drop-shadow(0 0 2px rgba(100, 116, 139, 0.55)) drop-shadow(0 0 7px rgba(203, 213, 225, 0.78)) !important;
+}
+
+html.dark .agy-beam-canvas {
+  filter: saturate(0.08) brightness(1.24) drop-shadow(0 0 6px rgba(255, 255, 255, 0.50)) !important;
+}
+
+/* Sidebar running breathing rim -> refined pure brushed titanium-silver (zero loud blue) */
+html[data-agy-sb-palette="accent"] {
+  --agy-stop-0: #7E8C9F !important;
+  --agy-stop-1: #A5B2C3 !important;
+  --agy-stop-2: #FFFFFF !important;
+  --agy-stop-3: #D4DDE8 !important;
+  --agy-stop-4: #8E9CB0 !important;
+  --agy-stop-5: #CBD5E1 !important;
+}
+
+html.dark[data-agy-sb-palette="accent"] {
+  --agy-stop-0: #94A3B8 !important;
+  --agy-stop-1: #CBD5E1 !important;
+  --agy-stop-2: #FFFFFF !important;
+  --agy-stop-3: #E2E8F0 !important;
+  --agy-stop-4: #94A3B8 !important;
+  --agy-stop-5: #CBD5E1 !important;
+}
+
+html[data-agy-sb-style="pulse-inner"] [data-agy-sb-running="true"] .agy-sb-beam-border {
+  padding: 1.25px !important;
+}
+
+html[data-agy-sb-style="pulse-inner"] [data-agy-sb-running="true"] .agy-sb-plume,
+html[data-agy-sb-style="pulse-inner"] .pt-run-group [data-agy-sb-running="true"] .agy-sb-plume {
+  opacity: 0.34 !important;
+  filter: blur(7px) saturate(0.18) !important;
+}
+
+html.dark[data-agy-sb-style="pulse-inner"] [data-agy-sb-running="true"] .agy-sb-plume,
+html.dark[data-agy-sb-style="pulse-inner"] .pt-run-group [data-agy-sb-running="true"] .agy-sb-plume {
+  opacity: 0.44 !important;
+}
+
+html[data-agy-sb-style="pulse-inner"] [data-agy-sb-running="true"] .agy-sb-edge {
+  filter: saturate(0.18) contrast(1.14) !important;
+  opacity: 0.94 !important;
+}
+
+/* Currently active conversation item: calm elevated pearl-white machined silver card */
+html:not(.dark) .pt-run-item[aria-current="page"],
+html:not(.dark) [data-testid="conversation-row-sidebar"][data-selected="true"] {
+  background-color: #FFFFFF !important;
+  background-image: linear-gradient(95deg, #FFFFFF 0%, #F7F9FC 65%, #EEF2F7 100%) !important;
+  box-shadow:
+    inset 0 1px 0 #FFFFFF,
+    0 0 0 1px rgba(148, 163, 184, 0.34),
+    0 2px 8px -3px rgba(15, 23, 42, 0.08) !important;
+  color: #0F172A !important;
+}
+
+html:not(.dark) .pt-run-item[aria-current="page"] .pt-run-title,
+html:not(.dark) [data-testid="conversation-row-sidebar"][data-selected="true"] {
+  font-weight: 500 !important;
+}
+
+html.dark .pt-run-item[aria-current="page"],
+html.dark [data-testid="conversation-row-sidebar"][data-selected="true"] {
+  background-color: rgba(255, 255, 255, 0.075) !important;
+  background-image: linear-gradient(95deg, rgba(255, 255, 255, 0.10) 0%, rgba(226, 232, 240, 0.05) 100%) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 0 0 1px rgba(226, 232, 240, 0.22),
+    0 2px 10px -3px rgba(0, 0, 0, 0.30) !important;
+  color: #F8FAFC !important;
+}
+
+/* Slightly brighter pure-silver shimmer when active item is also running */
+html[data-agy-sb-palette="accent"] :is(.pt-run-item[aria-current="page"], [data-testid="conversation-row-sidebar"][data-selected="true"])[data-agy-sb-running="true"] {
+  --agy-stop-0: #64748B !important;
+  --agy-stop-1: #94A3B8 !important;
+  --agy-stop-2: #FFFFFF !important;
+  --agy-stop-3: #E2E8F0 !important;
+  --agy-stop-4: #7E8C9F !important;
+  --agy-stop-5: #CBD5E1 !important;
+}
+
+html[data-agy-sb-style="pulse-inner"] :is(.pt-run-item[aria-current="page"], [data-testid="conversation-row-sidebar"][data-selected="true"])[data-agy-sb-running="true"] .agy-sb-beam-border {
+  padding: 1.5px !important;
+}
+
+html[data-agy-sb-style="pulse-inner"] :is(.pt-run-item[aria-current="page"], [data-testid="conversation-row-sidebar"][data-selected="true"])[data-agy-sb-running="true"] .agy-sb-plume {
+  opacity: 0.42 !important;
+}
+
+/* Bright chrome white-silver caustic sweep ("1 个文件已更改" shimmer) visible on #F9F9F9 */
+html[data-agy-custom-font][data-ag-cs-style][data-ag-cs-accent="mono"]:not(.dark) body [data-ag-cs-caustic="1"]::after {
+  background:
+    linear-gradient(90deg, transparent, rgba(100, 116, 139, 0.52) 24%, rgba(255, 255, 255, 1) 50%, rgba(148, 163, 184, 0.68) 72%, transparent) 0 0 / 100% 1.5px no-repeat,
+    linear-gradient(115deg, transparent 8%, rgba(148, 163, 184, 0.22) 22%, rgba(255, 255, 255, 0.88) 48%, rgba(148, 163, 184, 0.28) 72%, transparent 92%) 0 0 / 100% no-repeat !important;
+}
+
+html.dark[data-agy-custom-font][data-ag-cs-style][data-ag-cs-accent="mono"] body [data-ag-cs-caustic="1"]::after {
+  background:
+    linear-gradient(90deg, transparent, rgba(226, 232, 240, 0.86) 34%, rgba(255, 255, 255, 1) 50%, rgba(226, 232, 240, 0.86) 66%, transparent) 0 0 / 100% 1.5px no-repeat,
+    linear-gradient(115deg, transparent 8%, rgba(226, 232, 240, 0.28) 38%, rgba(255, 255, 255, 0.46) 52%, rgba(226, 232, 240, 0.22) 68%, transparent 92%) 0 0 / 100% no-repeat !important;
+}
+
+html[data-agy-custom-font][data-ag-cs-style][data-ag-cs-accent="mono"] body :is(.ag-cs-liftoff-ring, .ag-cs-liftoff-veil:empty::before) {
+  background: conic-gradient(from 180deg, rgba(148, 163, 184, 0.72), rgba(255, 255, 255, 0.96), rgba(203, 213, 225, 0.78), rgba(100, 116, 139, 0.56), rgba(148, 163, 184, 0.72)) !important;
+}
+
+html[data-agy-custom-font][data-ag-cs-style][data-ag-cs-accent="mono"] body [data-ag-cs-fiber-camp]::after {
+  background: conic-gradient(from 225deg, rgba(148, 163, 184, 0.34), #94A3B8 96deg, #E2E8F0 204deg, #FFFFFF 304deg, rgba(148, 163, 184, 0.34)) !important;
+}
+
+html[data-agy-custom-font][data-ag-cs-style][data-ag-cs-accent="mono"] body .agy-scroll-bottom::after {
+  background: linear-gradient(135deg, rgba(148, 163, 184, 0.58), rgba(226, 232, 240, 0.72) 48%, rgba(255, 255, 255, 0.42)) !important;
+}
+
+/* Brighter platinum-silver running glows on overview panel, step-plan, and subagent rows */
+html[data-agy-custom-font][data-ag-cs-style][data-ag-cs-accent="mono"] body [data-ag-cs-overview-shell="1"][data-ag-overview-running="1"],
+html[data-agy-custom-font][data-ag-cs-style][data-ag-cs-accent="mono"] body [data-testid="step-plan"][data-ag-sp-running="1"] {
+  border-color: rgba(148, 163, 184, 0.44) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65), inset 0 2px 12px -4px rgba(148, 163, 184, 0.28), 0 22px 48px -14px rgba(15, 23, 42, 0.16) !important;
+}
+
+html[data-agy-custom-font][data-ag-cs-style][data-ag-cs-accent="mono"] body [data-ag-cs-overview-shell="1"][data-ag-overview-running="1"]::before,
+html[data-agy-custom-font][data-ag-cs-style][data-ag-cs-accent="mono"] body [data-testid="step-plan"][data-ag-sp-running="1"] {
+  background-image: radial-gradient(114% 76px at 50% 0, rgba(203, 213, 225, 0.28) 0, rgba(148, 163, 184, 0.12) 48%, transparent 80%), linear-gradient(rgba(255, 255, 255, 0.12), transparent 38%) !important;
+}
+
+html[data-agy-custom-font][data-ag-cs-style][data-ag-cs-accent="mono"] body [data-ag-cs-overview-shell="1"][data-ag-overview-running="1"]::after,
+html[data-agy-custom-font][data-ag-cs-style][data-ag-cs-accent="mono"] body [data-testid="step-plan"][data-ag-sp-running="1"]::after {
+  background: radial-gradient(96% 64px at 50% 0, rgba(203, 213, 225, 0.34), rgba(148, 163, 184, 0.16) 50%, transparent 82%) !important;
+}
+
+html[data-agy-custom-font][data-ag-cs-style][data-ag-cs-accent="mono"] body [data-testid="overview-panel"] .p-1 > button[data-ag-sub-sec-running="1"] {
+  background-image: radial-gradient(80px 140% at 14px 50%, rgba(148, 163, 184, 0.20), transparent) !important;
+}
+
+html[data-agy-custom-font][data-ag-cs-style][data-ag-cs-accent="mono"] body :is([data-testid="subagent-node"], [data-testid="running-row"], [data-testid="background-task-row"])[data-ag-sub-running="1"] {
+  background-image: radial-gradient(92px 150% at 18px 50%, rgba(203, 213, 225, 0.30), rgba(148, 163, 184, 0.14) 48%, transparent), linear-gradient(90deg, rgba(148, 163, 184, 0.14), rgba(203, 213, 225, 0.06) 56%, transparent) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42) !important;
+}
+
+html[data-agy-custom-font][data-ag-cs-style][data-ag-cs-accent="mono"] body :is([data-testid="subagent-node"], [data-testid="running-row"], [data-testid="background-task-row"])[data-ag-sub-running="1"] [data-testid="status-loading-spinner"] {
+  box-shadow: 0 0 8px rgba(148, 163, 184, 0.48), 0 0 14px -2px rgba(203, 213, 225, 0.44) !important;
+}
+
+html[data-agy-custom-font][data-ag-cs-style][data-ag-cs-accent="mono"] body :is([data-testid="subagent-node"], [data-testid="running-row"], [data-testid="background-task-row"])[data-ag-sub-running="1"]::before {
+  background: linear-gradient(transparent, rgba(148, 163, 184, 0.92) 30%, rgba(203, 213, 225, 0.88) 70%, transparent) !important;
+}
+
+/* Neutral silver wash for overlay/dropdown menu hover & selection */
+html[data-agy-custom-font][data-ag-cs-style][data-ag-cs-accent="mono"] body :is(.agy-overlay-item, [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [data-testid="slash-command-menu"] [role="option"], .agy-fastpick [role="option"]):not(.ag-cs-ctx-item):not(.ag-cs-diff-ctx-item):not([data-ces-orch-row="1"]):not([data-testid="orchestrator-picker-row"]):is(:hover, [data-highlighted]) {
+  background: rgba(148, 163, 184, 0.11) !important;
+  box-shadow: inset 0 0 0 1px rgba(148, 163, 184, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+}
+
+html[data-agy-custom-font][data-ag-cs-style][data-ag-cs-accent="mono"] body :is(.agy-overlay-item, [role="menuitem"], [role="menuitemradio"], [data-testid="slash-command-menu"] [role="option"], .agy-fastpick [role="option"]):not(.ag-cs-ctx-item):not(.ag-cs-diff-ctx-item):not([data-ces-orch-row="1"]):not([data-testid="orchestrator-picker-row"]):not([role="menuitemcheckbox"]):is([data-selected="true"], [data-selected=""], .selected, [aria-selected="true"], [aria-checked="true"]) {
+  background: rgba(148, 163, 184, 0.16) !important;
+  box-shadow: inset 0 0 0 1px rgba(148, 163, 184, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.28) !important;
+}
+
+/* ==========================================================================
+   5. Composer Speed, Context Ring & Context Popup: Harmonized Blue + Silver
+   ========================================================================== */
+:is(
+  [data-testid="agy-speed-stats-trigger"],
+  [data-testid="agy-subagent-speed-stats-trigger"],
+  [data-testid="agy-composer-quota-trigger"],
+  [data-testid="agy-composer-quota-popover"]
+) {
+  --success: #2563EB !important;
+}
+
+html.dark :is(
+  [data-testid="agy-speed-stats-trigger"],
+  [data-testid="agy-subagent-speed-stats-trigger"],
+  [data-testid="agy-composer-quota-trigger"],
+  [data-testid="agy-composer-quota-popover"]
+) {
+  --success: #60A5FA !important;
+}
+
+/* Context ring: healthy state (< 80%) matches crisp blue; >=80% warning & >=95% error inline styles preserved */
+:is(
+  [data-testid="agy-context-ring-trigger"],
+  [data-testid="agy-subagent-context-ring-trigger"]
+):not([style*="color"]) {
+  color: #2563EB !important;
+}
+
+html.dark :is(
+  [data-testid="agy-context-ring-trigger"],
+  [data-testid="agy-subagent-context-ring-trigger"]
+):not([style*="color"]) {
+  color: #60A5FA !important;
+}
+
+/* Context Window Popup: crisp ceramic-silver card & unified Blue + Silver palette */
+[data-testid="agy-context-popup"] {
+  --primary: #2563EB !important;
+}
+
+html:not(.dark) [data-testid="agy-context-popup"] {
+  background-color: #FFFFFF !important;
+  border: 1px solid rgba(148, 163, 184, 0.34) !important;
+  box-shadow: inset 0 1px 0 #FFFFFF, 0 14px 36px -12px rgba(15, 23, 42, 0.16), 0 2px 6px rgba(15, 23, 42, 0.05) !important;
+}
+
+html.dark [data-testid="agy-context-popup"] {
+  --primary: #60A5FA !important;
+  background-color: #141821 !important;
+  border: 1px solid rgba(226, 232, 240, 0.16) !important;
+}
+
+/* Remove clunky gray focus ring on auto-focused first row; use soft silver-blue hairline */
+[data-testid="agy-context-popup"] .agy-ctx-row {
+  border-radius: 7px !important;
+  outline: none !important;
+}
+
+[data-testid="agy-context-popup"] .agy-ctx-row:focus:not(:focus-visible) {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+[data-testid="agy-context-popup"] .agy-ctx-row:is(:hover, :focus-visible) {
+  background: rgba(37, 99, 235, 0.06) !important;
+  box-shadow: inset 0 0 0 1px rgba(37, 99, 235, 0.22) !important;
+}
+
+html.dark [data-testid="agy-context-popup"] .agy-ctx-row:is(:hover, :focus-visible) {
+  background: rgba(96, 165, 250, 0.10) !important;
+  box-shadow: inset 0 0 0 1px rgba(96, 165, 250, 0.28) !important;
+}
+
+/* Harmonize breakdown segments & legend dots into Sapphire Blue + Platinum Silver */
+[data-testid="agy-context-popup"] :is(.agy-ctx-seg, .agy-ctx-row > span:first-child):is([style*="234, 88, 12"], [style*="#ea580c" i]) {
+  background: #38BDF8 !important;
+}
+
+[data-testid="agy-context-popup"] :is(.agy-ctx-seg, .agy-ctx-row > span:first-child):is([style*="13, 148, 136"], [style*="#0d9488" i]) {
+  background: #0284C7 !important;
+}
+
+[data-testid="agy-context-popup"] :is(.agy-ctx-seg, .agy-ctx-row > span:first-child):is([style*="99, 102, 241"], [style*="#6366f1" i]) {
+  background: #60A5FA !important;
+}
+
+[data-testid="agy-context-popup"] :is(.agy-ctx-seg, .agy-ctx-row > span:first-child):is([style*="139, 92, 246"], [style*="#8b5cf6" i]) {
+  background: #93C5FD !important;
+}
+
+[data-testid="agy-context-popup"] :is(.agy-ctx-seg, .agy-ctx-row > span:first-child):is([style*="120, 113, 108"], [style*="#78716c" i]) {
+  background: #94A3B8 !important;
+}
+
+html.dark [data-testid="agy-context-popup"] :is(.agy-ctx-seg, .agy-ctx-row > span:first-child):is([style*="37, 99, 235"], [style*="#2563eb" i]) {
+  background: #3B82F6 !important;
+}
+
+html.dark [data-testid="agy-context-popup"] :is(.agy-ctx-seg, .agy-ctx-row > span:first-child):is([style*="234, 88, 12"], [style*="#ea580c" i]) {
+  background: #7DD3FC !important;
+}
+
+html.dark [data-testid="agy-context-popup"] :is(.agy-ctx-seg, .agy-ctx-row > span:first-child):is([style*="13, 148, 136"], [style*="#0d9488" i]) {
+  background: #38BDF8 !important;
+}
+
+/* Step cache reuse bar: cobalt blue cached + ice silver-blue new input (replaces charcoal + orange) */
+[data-testid="agy-step-cache-breakdown"] {
+  --primary: #2563EB !important;
+  --chart-2: #93C5FD !important;
+  --warning: #93C5FD !important;
+}
+
+html.dark [data-testid="agy-step-cache-breakdown"] {
+  --primary: #60A5FA !important;
+  --chart-2: #CBD5E1 !important;
+  --warning: #CBD5E1 !important;
+}

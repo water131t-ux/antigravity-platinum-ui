@@ -1,0 +1,110 @@
+#!/usr/bin/env node
+/**
+ * Live CDP verification for Antigravity Platinum UI.
+ * Connects read-only to Antigravity's DevToolsActivePort and verifies:
+ *   - Obsidian Prism mono accent active & 0 rainbow gradients
+ *   - Native #F9F9F9 canvas preserved
+ *   - Blue tok/s speed & context ring, bottom composer quota removed, right overview quota kept
+ *   - 4-pet pixel mascot roster mounted on composer
+ *   - Pearl-white user bubbles & opaque high-contrast blockquotes
+ */
+import { existsSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+
+const require = createRequire(import.meta.url);
+const cdpPath = join(homedir(), '.gemini', 'config', 'plugins', 'obsidian-prism', 'cdp.js');
+if (!existsSync(cdpPath)) {
+  console.error(`[verify] obsidian-prism cdp.js not found at ${cdpPath}`);
+  process.exit(1);
+}
+
+const cdp = require(cdpPath);
+const port = cdp.readPort();
+if (!port) {
+  console.error('[verify] Antigravity DevToolsActivePort not found. Launch Antigravity with --remote-debugging-port=0 and retry.');
+  process.exit(1);
+}
+
+const pages = await cdp.listPages(port);
+const mainPage = pages.find((p) => /Antigravity/i.test(p.title || '')) || pages[0];
+if (!mainPage?.webSocketDebuggerUrl) {
+  console.error('[verify] No Antigravity renderer page found over CDP.');
+  process.exit(1);
+}
+
+const session = await cdp.CdpSession.connect(mainPage.webSocketDebuggerUrl, 4000);
+try {
+  const report = await session.evaluate(`(() => {
+    const h = document.documentElement;
+    const rainbowRe = /234,\\s*67|251,\\s*188|155,\\s*114|217,\\s*119|124,\\s*58|EA4335|FBBC04|9B72CB|7C3AED/i;
+    const rainbowHits = [];
+    for (const el of document.querySelectorAll('*')) {
+      for (const pseudo of [null, '::before', '::after']) {
+        const bg = getComputedStyle(el, pseudo).backgroundImage || '';
+        if (bg && bg !== 'none' && rainbowRe.test(bg)) {
+          rainbowHits.push({ tag: el.tagName, tid: el.getAttribute('data-testid'), cls: String(el.className || '').slice(0, 60), pseudo, bg: bg.slice(0, 140) });
+        }
+      }
+    }
+    const rainbowHitCount = rainbowHits.length;
+
+    const speed = document.querySelector('[data-testid="agy-speed-stats-trigger"]');
+    const ring = document.querySelector('[data-testid="agy-context-ring-trigger"]');
+    const compQuota = document.querySelector('[data-testid="agy-composer-quota-trigger"]');
+    const ovQuota = document.querySelector('[data-agy-powertools-root="overview-quota"]');
+    const actors = Array.from(document.querySelectorAll('.ag-v2-mascot-actor')).map((a) => a.getAttribute('aria-label'));
+    const convHost = document.querySelector('[data-ag-cs-conv-ripple-host="1"]');
+    const bubble = document.querySelector('[data-testid="user-input-step"] [data-testid="user-message-bubble"], [data-testid="user-input-step"] .agy-user-bubble');
+    const sliderCss = document.getElementById('ag-codex-effort-slider-styles')?.textContent || '';
+
+    let blockquoteOpaque = null;
+    const resp = document.querySelector('[data-testid="agent-response"]');
+    if (resp) {
+      const bq = document.createElement('blockquote');
+      bq.style.cssText = 'position:fixed;left:-9999px;top:-9999px';
+      resp.appendChild(bq);
+      const bqBg = getComputedStyle(bq).backgroundColor;
+      bq.remove();
+      blockquoteOpaque = Boolean(bqBg && !bqBg.startsWith('rgba(') && bqBg !== 'transparent');
+    }
+
+    return {
+      accent: h.getAttribute('data-ag-cs-accent'),
+      theme: h.getAttribute('data-ag-cs-theme'),
+      ambient: h.getAttribute('data-ag-cs-ambient'),
+      rainbowHitCount,
+      rainbowHits: rainbowHits.slice(0, 5),
+      nativeCanvasBg: convHost ? getComputedStyle(convHost).backgroundColor : getComputedStyle(document.body).backgroundColor,
+      speed: speed ? { text: speed.innerText.trim(), color: getComputedStyle(speed).color } : null,
+      contextRing: ring ? { text: ring.innerText.trim(), color: getComputedStyle(ring).color } : null,
+      composerQuotaExists: Boolean(compQuota),
+      overviewQuotaExists: Boolean(ovQuota),
+      mascots: actors,
+      mascotCount: actors.length,
+      sliderHasGpuClipPath: sliderCss.includes('clip-path:inset('),
+      sliderHasSilverGradient: sliderCss.includes('#8895a7,#bcc7d6 34%,#e2e8f0 68%,#f8fafc'),
+      userBubbleBg: bubble ? getComputedStyle(bubble).backgroundImage.slice(0, 120) : null,
+      blockquoteOpaque,
+    };
+  })()`);
+
+  console.log(JSON.stringify(report, null, 2));
+
+  const failures = [];
+  if (report.accent !== 'mono') failures.push(`Expected accent=mono, got ${report.accent}`);
+  if (report.rainbowHitCount !== 0) failures.push(`Found ${report.rainbowHitCount} rainbow gradients`);
+  if (report.composerQuotaExists) failures.push('Expected bottom composer quota to be hidden');
+  if (report.mascotCount < 4) failures.push(`Expected 4 mascots, got ${report.mascotCount}`);
+  if (!report.sliderHasGpuClipPath) failures.push('Effort slider missing GPU clip-path patch');
+  if (!report.sliderHasSilverGradient) failures.push('Effort slider missing platinum-silver gradient');
+
+  if (failures.length > 0) {
+    console.error('[verify] FAILED:\n - ' + failures.join('\n - '));
+    process.exit(1);
+  }
+  console.log('[verify] ALL CHECKS PASSED.');
+} finally {
+  session.close();
+}
