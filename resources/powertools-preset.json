@@ -31,6 +31,7 @@
   "subagentTelemetry": true,
   "timing": true,
   "toolDetails": true,
+  "turnMeta": true,
   "keepTurnOutline": true,
   "keepOverviewOpen": true,
   "pinOverview": true

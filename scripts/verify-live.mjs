@@ -58,6 +58,16 @@ try {
     const convHost = document.querySelector('[data-ag-cs-conv-ripple-host="1"]');
     const bubble = document.querySelector('[data-testid="user-input-step"] [data-testid="user-message-bubble"], [data-testid="user-input-step"] .agy-user-bubble');
     const sliderCss = document.getElementById('ag-codex-effort-slider-styles')?.textContent || '';
+    const turnMetas = Array.from(document.querySelectorAll('[data-testid="agy-turn-meta"]'));
+    const lastTurnMeta = turnMetas.at(-1);
+    const turnMetaCardRows = lastTurnMeta ? lastTurnMeta.querySelectorAll('[data-testid="agy-turn-meta-card"] .agy-tm-row').length : 0;
+    const runningSidebar = Array.from(document.querySelectorAll('.pt-run-item[data-agy-sb-running="true"], [data-testid="conversation-row-sidebar"][data-agy-sb-running="true"]'));
+    const runningHighlightedAll = runningSidebar.length === 0
+      ? null
+      : runningSidebar.every((el) => {
+          const cs = getComputedStyle(el);
+          return cs.backgroundColor !== 'rgba(0, 0, 0, 0)' && cs.backgroundColor !== 'transparent' && cs.backgroundImage.includes('linear-gradient');
+        });
 
     let blockquoteOpaque = null;
     const resp = document.querySelector('[data-testid="agent-response"]');
@@ -87,6 +97,10 @@ try {
       sliderHasSilverGradient: sliderCss.includes('#8895a7,#bcc7d6 34%,#e2e8f0 68%,#f8fafc'),
       userBubbleBg: bubble ? getComputedStyle(bubble).backgroundImage.slice(0, 120) : null,
       blockquoteOpaque,
+      turnMetaCount: turnMetas.length,
+      turnMetaCardRows,
+      runningSidebarCount: runningSidebar.length,
+      runningHighlightedAll,
     };
   })()`);
 
@@ -99,6 +113,8 @@ try {
   if (report.mascotCount < 4) failures.push(`Expected 4 mascots, got ${report.mascotCount}`);
   if (!report.sliderHasGpuClipPath) failures.push('Effort slider missing GPU clip-path patch');
   if (!report.sliderHasSilverGradient) failures.push('Effort slider missing platinum-silver gradient');
+  if (report.turnMetaCount > 0 && report.turnMetaCardRows < 2) failures.push('Turn-end meta card missing structured telemetry rows');
+  if (report.runningHighlightedAll === false) failures.push('One or more running sidebar items are not continuously highlighted');
 
   if (failures.length > 0) {
     console.error('[verify] FAILED:\n - ' + failures.join('\n - '));

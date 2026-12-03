@@ -17,7 +17,7 @@ To avoid DOM conflicts and double-rendering between **Agy Powertools** and **Obs
 
 1. **Stylesheet Injection Order & Specificity**:
    - Obsidian Prism injects `#ag-prism-css` into `<head>` *after* `#agy-powertools-custom-css`.
-   - Any rule in `resources/custom.css` overriding an Obsidian Prism selector must carry higher specificity (e.g., `html[data-agy-custom-font][data-ag-cs-style][data-ag-cs-accent="mono"] body ...`).
+   - Any rule in `resources/custom.css` overriding an Obsidian Prism selector uses resilient attribute specificity (`html[lang][data-ag-cs-style]...` or `html[lang]:not(.dark):not(#_) body ...`) so rules never drop if the window reloads unfocused before async font detection attaches `data-agy-custom-font`.
 2. **Windows `prefers-reduced-motion`**:
    - Many Windows installations have `prefers-reduced-motion: reduce` enabled (e.g., remote desktop or performance profiles), which silently disables `convRipple` and animations unless `ignoreReducedMotion: true` is set in `obsidian-prism/config.json`.
 3. **Antigravity Proxy Launchers & CDP Port**:

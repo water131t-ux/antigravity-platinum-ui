@@ -14,12 +14,12 @@ description: >-
 
 Sets up a conflict-free dual-plugin Antigravity Desktop experience combining:
 
-- **Agy Powertools** (`WhiteBr1ck/agy-powertools`, MIT): Chinese localization (`zh-CN`), HarmonyOS Sans SC multi-weight typography, `Powertools` sidebar & `进行中` running monitor group, 3D orb task progress, right-hand `当前额度` 5h/weekly panel, subagent telemetry, blue `tok/s` speed & context ring + harmonized blue-silver context breakdown popup, composer working beam, and custom CSS hot-reload.
+- **Agy Powertools** (`WhiteBr1ck/agy-powertools`, MIT): Chinese localization (`zh-CN`), HarmonyOS Sans SC multi-weight typography, `Powertools` sidebar & `进行中` running monitor group, 3D orb task progress, right-hand `当前额度` 5h/weekly panel, subagent telemetry, blue `tok/s` speed & context ring + harmonized blue-silver context breakdown popup, composer working beam, turn-end telemetry summary line + hover detail card, and custom CSS hot-reload.
 - **Obsidian Prism** (`RMvdesi/obsidian-prism`, GPL-3.0): `host` native canvas + `mono` platinum-silver optical shaders, ASCII background ripple & airy bottom silver mist, Home Studio dashboard, `10Ne` periodic-table model badge, 4-pet pixel mascot roster (`Claude Clawd`, `Gemini Cat`, `GPT Dragon`, `DeepSeek Whale`), and starfield reasoning effort slider.
-- **Local UX & Performance Patches (GPL-3.0)**:
-  - Removes 420ms pointer-hold hijack on normal model-selector clicks (0ms native menu open; direct click on the `10Ne` keycap still opens the 2D Periodic Picker).
-  - Replaces effort-slider layout-reflow `width` updates with GPU `clip-path`, eliminates drag stutter, and adapts the effort slider + Claude dither canvas to bright brushed platinum-silver in `mono` mode.
-- **Platinum White-Silver Stylesheet** (`resources/custom.css`): Keeps the original `#F9F9F9` light canvas and native sidebar color while delivering pearl-white machined-silver user bubbles & active sidebar cards, opaque high-contrast blockquotes/tables/code blocks (zero ASCII bleed-through), zero-rainbow chrome sweeps, and full dark-mode parity.
+- **Local UX & Telemetry Patches**:
+  - `agy-powertools` (`scripts/apply-powertools-patches.mjs`): exposes per-turn context window, thinking/text output split, and streaming duration in `session-parser.mjs`, and upgrades `ResponseTurnMeta` in `native-ui.js` to show a compact turn-end summary line (`Model · In ... · Out ... · Cache ... · ... tok/s`) with a floating hover detail card (`当前上下文`, `本轮输出`, `本轮累计输入`, `速度与耗时` + step count badge).
+  - `obsidian-prism` (`scripts/apply-prism-patches.mjs`, GPL-3.0): removes 420ms pointer-hold hijack on normal model-selector clicks (0ms native menu open; direct click on the `10Ne` keycap still opens the 2D Periodic Picker), replaces effort-slider layout-reflow `width` updates with GPU `clip-path`, and adapts the effort slider + Claude dither canvas to bright brushed platinum-silver in `mono` mode.
+- **Platinum White-Silver Stylesheet** (`resources/custom.css`): Keeps the original `#F9F9F9` light canvas and native sidebar color while delivering pearl-white machined-silver user bubbles, continuously highlighted pearl-white cards for **all** running and active sidebar conversations, opaque high-contrast blockquotes/tables/code blocks (zero ASCII bleed-through), zero-rainbow chrome sweeps, and full dark-mode parity.
 
 > [!IMPORTANT]
 > Never force-kill or terminate `Antigravity.exe` while running inside an active Antigravity session. Only restart the detached `obsidian-prism` sidecar daemon when refreshing patched channels, and ask the user to restart Antigravity manually if a fresh install needs its initial CDP attach.
@@ -58,11 +58,15 @@ Supported flags:
    ```powershell
    node ./scripts/apply-presets.mjs
    ```
-4. **Apply UX/performance patches to `obsidian-prism` and refresh daemon** (idempotent; validates JS syntax with `node --check`, clears `.bundle-cache.json`, restarts only the detached prism daemon):
+4. **Apply turn-end telemetry patches to `agy-powertools`** (idempotent; validates JS syntax with `node --check`, gracefully recycles only the Powertools sidecar):
+   ```powershell
+   node ./scripts/apply-powertools-patches.mjs
+   ```
+5. **Apply UX/performance patches to `obsidian-prism` and refresh daemon** (idempotent; validates JS syntax with `node --check`, clears `.bundle-cache.json`, restarts only the detached prism daemon):
    ```powershell
    node ./scripts/apply-prism-patches.mjs
    ```
-5. **Verify live rendering over CDP**:
+6. **Verify live rendering over CDP**:
    ```powershell
    node ./scripts/verify-live.mjs
    ```
@@ -71,7 +75,7 @@ Supported flags:
    - `speed.color === "rgb(37, 99, 235)"` and `contextRing.color === "rgb(37, 99, 235)"` (light mode)
    - `composerQuotaExists === false` and `overviewQuotaExists === true`
    - `mascotCount === 4` (`Gemini Cat`, `Claude Clawd`, `GPT Dragon`, `DeepSeek Whale`)
-   - `blockquoteOpaque === true` and `nativeCanvasPreserved === true`
+   - `blockquoteOpaque === true`, `runningHighlightedAll !== false`, and `turnMetaCardRows >= 2` (on completed turns)
 
 ## Customization & Troubleshooting
 

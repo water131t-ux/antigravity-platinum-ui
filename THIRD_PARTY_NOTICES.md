@@ -8,8 +8,11 @@ All upstream copyrights and licenses remain with their respective authors.
 - **Repository**: https://github.com/WhiteBr1ck/agy-powertools
 - **License**: MIT License
 - **Usage**: Installed via the upstream installer (`install.ps1`). This skill
-  merges a curated visual/telemetry settings preset and deploys `custom.css`
-  into the user's `agy-powertools` plugin data directory.
+  merges a curated visual/telemetry settings preset, deploys `custom.css` into
+  the user's `agy-powertools` plugin data directory, and applies an idempotent
+  local telemetry patch (`scripts/apply-powertools-patches.mjs`) to
+  `lib/session-parser.mjs` and `lib/native-ui.js` for the turn-end summary line
+  and structured hover detail card.
 
 ## 2. Obsidian Prism
 - **Repository**: https://github.com/RMvdesi/obsidian-prism
