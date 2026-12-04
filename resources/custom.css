@@ -912,3 +912,22 @@ html.dark .agy-tm-val {
 html.dark .agy-tm-sub {
   color: #94A3B8;
 }
+
+/* ==========================================================================
+   7. Permanent Pure-White Composer Snow & Keep Right Habitat Charm Visible
+   ========================================================================== */
+/* Hide native temporary ice-blue holiday snow overlay & "Hide snow" button;
+   replaced year-round by pure snow-white .ag-v2-snow-ridge in dual-mascot-rig.js */
+[data-testid="holiday-snow-overlay"],
+[data-testid="holiday-frost-dismiss-button"] {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+.ag-v2-habitat-prop {
+  display: block !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  z-index: 16 !important;
+}

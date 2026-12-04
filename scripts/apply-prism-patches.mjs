@@ -24,8 +24,9 @@ const pickerPath = join(prismDir, 'vendor', 'periodic-picker', 'periodic-2d-pick
 const sliderPath = join(prismDir, 'vendor', 'effort-slider', 'upstream-client.js');
 const rippleCorePath = join(prismDir, 'ripple-core.js');
 const rippleHostPath = join(prismDir, 'home-ripple-host.js');
+const mascotRigPath = join(prismDir, 'dual-mascot-rig.js');
 
-if (!existsSync(pickerPath) || !existsSync(sliderPath) || !existsSync(rippleCorePath) || !existsSync(rippleHostPath)) {
+if (!existsSync(pickerPath) || !existsSync(sliderPath) || !existsSync(rippleCorePath) || !existsSync(rippleHostPath) || !existsSync(mascotRigPath)) {
   console.error(`[patch] obsidian-prism not found under ${prismDir}`);
   process.exit(1);
 }
@@ -482,16 +483,237 @@ let rippleHostChanged = false;
   }
 }
 
+// 5. Patch dual-mascot-rig.js (permanent pure-white composer snow ridge, pixel Santa hats & snow tufts on all 4 mascots, right charm preserved at z-index 16)
+let mascotChanged = false;
+{
+  const { text, eol } = readNormalized(mascotRigPath);
+  const marker = 'const WINTER_HATS = {';
+  if (text.includes(marker)) {
+    console.log('[patch] dual-mascot-rig.js already patched.');
+  } else {
+    let out = text;
+    out = replaceExact(
+      out,
+      "    'k9c958c;wfbf8f1;cecdfc6;ga8a194;B5b8fb9;bcfe3ee;rcc4f45;ye8b64a;hrgba(20, 20, 19, 0.20);d9a8e80;D6f8ca6;pef9aa6;n8b5e3c;l6a6158;e78716a;F9e3324;fc9642a;Ye0a23c;Vfff1dc;mrgba(120, 112, 104, 0.55);G7dff9b;trgba(125, 255, 155, 0.38);Nff6bd6;urgba(255, 107, 214, 0.38);Weffff3;Z232120;z756f69;A3d8bff;Ed6e8ff;C2753a8;irgba(80, 150, 255, 0.78);Irgba(80, 150, 255, 0.32);Lff3b30;Hffd6d2;xb3312a;jrgba(255, 80, 60, 0.78);Jrgba(255, 80, 60, 0.32);Pd87e64;Mded6cc;Rff3b4f;ac6d9f7;v788eac;K9b72f2;S3f7f5c'",
+      "    'k9c958c;wfbf8f1;cecdfc6;ga8a194;B5b8fb9;bcfe3ee;rcc4f45;ye8b64a;hrgba(20, 20, 19, 0.20);d9a8e80;D6f8ca6;pef9aa6;n8b5e3c;l6a6158;e78716a;F9e3324;fc9642a;Ye0a23c;Vfff1dc;mrgba(120, 112, 104, 0.55);G7dff9b;trgba(125, 255, 155, 0.38);Nff6bd6;urgba(255, 107, 214, 0.38);Weffff3;Z232120;z756f69;A3d8bff;Ed6e8ff;C2753a8;irgba(80, 150, 255, 0.78);Irgba(80, 150, 255, 0.32);Lff3b30;Hffd6d2;xb3312a;jrgba(255, 80, 60, 0.78);Jrgba(255, 80, 60, 0.32);Pd87e64;Mded6cc;Rff3b4f;ac6d9f7;v788eac;K9b72f2;S3f7f5c;$ffffff;%dce4ef;&e53935;^b71c1c'",
+      'dual-mascot-rig winter palette'
+    );
+    out = replaceExact(
+      out,
+      "      H + '{position:absolute;overflow:visible;pointer-events:none!important}' +\n      L + '{--ag-prism-ha0:.32;--ag-prism-ha1:.15;--ag-prism-ha2:.048;--ag-prism-ga0:.26;--ag-prism-ga1:.1;--ag-prism-hd:4.8s}' +",
+      [
+        "      H + '{position:absolute;overflow:visible;pointer-events:none!important}' +",
+        "      '.ag-v2-snow-ridge{position:absolute;left:10px;right:10px;bottom:8px;height:14px;pointer-events:none!important;z-index:10;overflow:visible;filter:drop-shadow(0 -1px 1.5px rgba(255,255,255,.88)) drop-shadow(0 1px 1.5px rgba(15,23,42,.08))}' +",
+        "      'html.dark .ag-v2-snow-ridge{filter:drop-shadow(0 -1px 3px rgba(255,255,255,.28)) drop-shadow(0 1px 2px rgba(0,0,0,.45))}' +",
+        "      '.ag-v2-snow-ridge svg{display:block;width:100%;height:100%;overflow:visible}' +",
+        "      '.ag-v2-snow-flakes{position:absolute;inset:-46px 6px 8px 6px;pointer-events:none!important;overflow:hidden;z-index:9}' +",
+        "      '.ag-v2-snow-flake{position:absolute;top:-6px;left:var(--sf-x,50%);width:var(--sf-s,3px);height:var(--sf-s,3px);border-radius:1px;background:#ffffff;box-shadow:0 0 0 0.5px rgba(148,163,184,.48),0 0 3px rgba(255,255,255,.92);opacity:0;will-change:transform,opacity;animation:ag-v2-snow-fall var(--sf-d,6.8s) linear var(--sf-del,0s) infinite}' +",
+        "      '@keyframes ag-v2-snow-fall{0%{transform:translate3d(0,0,0);opacity:0}14%{opacity:.92}50%{transform:translate3d(var(--sf-dx,6px),26px,0);opacity:.88}86%{opacity:.78}100%{transform:translate3d(calc(var(--sf-dx,6px) * -0.5),54px,0);opacity:0}}' +",
+        "      'html:is([data-ag-cs-win-blur=\"1\"],[data-ag-cs-stream-active=\"1\"],[data-ag-cs-motion=\"off\"],[data-ag-cs-perf-mode=\"eco\"]) .ag-v2-snow-flake{animation-play-state:paused!important;opacity:0!important}' +",
+        "      L + '{--ag-prism-ha0:.32;--ag-prism-ha1:.15;--ag-prism-ha2:.048;--ag-prism-ga0:.26;--ag-prism-ga1:.1;--ag-prism-hd:4.8s}' +",
+      ].join('\n'),
+      'dual-mascot-rig snow CSS'
+    );
+    out = replaceExact(
+      out,
+      [
+        '  const RIGID_LAYERS = new WeakSet();',
+        '  const SYM_LAYERS = new WeakSet();',
+        '  Object.values(PROPS).forEach((l) => RIGID_LAYERS.add(l));',
+        '  Object.values(SYMS).forEach((l) => {',
+        '    RIGID_LAYERS.add(l);',
+        '    SYM_LAYERS.add(l);',
+        '  });',
+      ].join('\n'),
+      [
+        '  const RIGID_LAYERS = new WeakSet();',
+        '  const SYM_LAYERS = new WeakSet();',
+        '  Object.values(PROPS).forEach((l) => RIGID_LAYERS.add(l));',
+        '  Object.values(SYMS).forEach((l) => {',
+        '    RIGID_LAYERS.add(l);',
+        '    SYM_LAYERS.add(l);',
+        '  });',
+        '',
+        '  // Local modification (GPL-3.0): Festive pixel Santa hats & snow tufts on the exact PX=3 mascot grid',
+        '  const WINTER_HATS = {',
+        '    cat: F([',
+        "      '....&&&.....',",
+        "      '...&&&^&$$..',",
+        "      '...&&&&^$%..',",
+        "      '$..&&&&^...$',",
+        "      '..%$$$$$%...',",
+        "      '..$$$$$$$...',",
+        '    ], 2, -5),',
+        '    dragon: F([',
+        "      '...&&&..',",
+        "      '$$&^&&&.',",
+        "      '%$^&&&&.',",
+        "      '..^&&&&.',",
+        "      '.%$$$$$%',",
+        "      '.$$$$$$$',",
+        '    ], 4, -5),',
+        '    whale: F([',
+        "      '...&&&....',",
+        "      '..&&&^&$$.',",
+        "      '..&&&&^$%.',",
+        "      '.%$$$$$%..',",
+        "      '%$$$$$$$%.',",
+        '    ], 3, -4),',
+        '    clawd: F([',
+        "      '....&&&.....',",
+        "      '...&&&^&$$..',",
+        "      '...&&&&^$%..',",
+        "      '...&&&&^....',",
+        "      '..%$$$$$$%..',",
+        "      '%$$$$$$$$$$%',",
+        '    ], 2, -6),',
+        '    clawdRiderSnow: F([',
+        "      '%$........$%',",
+        '    ], 2, -1),',
+        '  };',
+        '  Object.values(WINTER_HATS).forEach((l) => RIGID_LAYERS.add(l));',
+        '  const WINTER_HAT_HIDE_PROPS = /^(?:siren|iceCrystal|whaleSpout|bulb|spotlight|headband|goggles|bfRest)/;',
+      ].join('\n'),
+      'dual-mascot-rig WINTER_HATS'
+    );
+    out = replaceExact(
+      out,
+      [
+        '    const sh = (f) => (s.sink ? shiftFrame(f, 0, s.sink) : f);',
+        '    if (!isFelineRig) {',
+        '      let clawL = resolvePart(p.clawL, s.clawL), clawR = resolvePart(p.clawR, s.clawR);',
+        '      if (s.body === \'squash\') {',
+        '        if (clawL === p.clawL.up) clawL = shiftFrame(clawL, 0, 2);',
+        '        if (clawR === p.clawR.up) clawR = shiftFrame(clawR, 0, 2);',
+        '      }',
+        '      let crystal = null;',
+        '      if (opts.crystal && !CRYSTAL_HIDE_POSES.has(poseKey) && !(extraSym && !CRYSTAL_OK_SYMS.has(extraSym))) {',
+        '        crystal = opts.crystalBob ? PROPS.iceCrystalHi : PROPS.iceCrystal;',
+        '      }',
+        '      return [backProp, shadow, legs, sh(body), sh(mouth), sh(eyes), sh(clawL), sh(clawR), prop1, prop2, crystal, extraSym].filter(Boolean);',
+        '    }',
+        '',
+        '    const ears = resolvePart(p.ears, s.ears), paws = resolvePart(p.paws, s.paws), tail = resolvePart(p.tail, s.tail);',
+        '    return [backProp, shadow, sh(tail), legs, sh(body), sh(mouth), sh(ears), sh(eyes), sh(paws), prop1, prop2, extraSym].filter(Boolean);',
+      ].join('\n'),
+      [
+        '    const sh = (f) => (s.sink ? shiftFrame(f, 0, s.sink) : f);',
+        '    const hideWinterHat = s.body === \'flat\' || (typeof s.prop1 === \'string\' && WINTER_HAT_HIDE_PROPS.test(s.prop1));',
+        '    const winterHatBase = hideWinterHat',
+        '      ? null',
+        '      : isCat',
+        '        ? WINTER_HATS.cat',
+        '        : isDragon',
+        '          ? WINTER_HATS.dragon',
+        '          : isWhale',
+        '            ? WINTER_HATS.whale',
+        '            : opts.hasRider',
+        '              ? WINTER_HATS.clawdRiderSnow',
+        '              : WINTER_HATS.clawd;',
+        '    const baseBodyOy = isFelineRig ? 1 : 0;',
+        '    const hatDy = (body ? body.oy - baseBodyOy : 0) + (s.sink || 0);',
+        '    const winterHat = winterHatBase ? (hatDy ? shiftFrame(winterHatBase, 0, hatDy) : winterHatBase) : null;',
+        '    if (!isFelineRig) {',
+        '      let clawL = resolvePart(p.clawL, s.clawL), clawR = resolvePart(p.clawR, s.clawR);',
+        '      if (s.body === \'squash\') {',
+        '        if (clawL === p.clawL.up) clawL = shiftFrame(clawL, 0, 2);',
+        '        if (clawR === p.clawR.up) clawR = shiftFrame(clawR, 0, 2);',
+        '      }',
+        '      let crystal = null;',
+        '      if (opts.crystal && !CRYSTAL_HIDE_POSES.has(poseKey) && !(extraSym && !CRYSTAL_OK_SYMS.has(extraSym))) {',
+        '        crystal = opts.crystalBob ? PROPS.iceCrystalHi : PROPS.iceCrystal;',
+        '      }',
+        '      return [backProp, shadow, legs, sh(body), sh(mouth), sh(eyes), winterHat, sh(clawL), sh(clawR), prop1, prop2, crystal, extraSym].filter(Boolean);',
+        '    }',
+        '',
+        '    const ears = resolvePart(p.ears, s.ears), paws = resolvePart(p.paws, s.paws), tail = resolvePart(p.tail, s.tail);',
+        '    return [backProp, shadow, sh(tail), legs, sh(body), sh(mouth), sh(ears), winterHat, sh(eyes), sh(paws), prop1, prop2, extraSym].filter(Boolean);',
+      ].join('\n'),
+      'dual-mascot-rig buildClipLayers winterHat'
+    );
+    out = replaceExact(
+      out,
+      [
+        '    // 右侧角落微缩像素栖息地摆件（11 款 crispEdges SVG + 纯 GPU 三层氛围光，0 Canvas 0 innerHTML）',
+        '    const habStyleTok = {};',
+        '    ensureHabitatStyle(doc, habStyleTok);',
+        '    const habitatEl = markNoTrOwned(doc.createElement(\'div\'));',
+        '    habitatEl.className = \'ag-v2-habitat-prop\';',
+        '    habitatEl.setAttribute(\'aria-hidden\', \'true\');',
+        '    if (habitatEl.style) Object.assign(habitatEl.style, { position: \'absolute\', right: \'28px\', bottom: \'2px\', width: \'24px\', height: \'30px\', pointerEvents: \'none\', overflow: \'visible\', zIndex: \'14\', imageRendering: \'pixelated\', backgroundRepeat: \'no-repeat\', backgroundSize: \'24px 30px\' });',
+        '    hostEl.appendChild(habitatEl);',
+      ].join('\n'),
+      [
+        '    // 常驻纯白积雪层与轻量飘雪微粒（z-index: 9/10，位于宠物与右侧小挂件下方）',
+        '    const snowFlakesEl = markNoTrOwned(doc.createElement(\'div\'));',
+        '    snowFlakesEl.className = \'ag-v2-snow-flakes\';',
+        '    snowFlakesEl.setAttribute(\'aria-hidden\', \'true\');',
+        '    for (const [x, s, d, del, dx] of [',
+        "      ['11%', '2.5px', '6.4s', '-1.2s', '7px'],",
+        "      ['28%', '2px', '7.6s', '-4.1s', '-5px'],",
+        "      ['46%', '3px', '6.9s', '-2.7s', '6px'],",
+        "      ['63%', '2px', '8.1s', '-5.4s', '-6px'],",
+        "      ['79%', '2.5px', '7.2s', '-0.8s', '5px'],",
+        "      ['91%', '2px', '6.6s', '-3.5s', '-4px'],",
+        '    ]) {',
+        '      const flk = markNoTrOwned(doc.createElement(\'span\'));',
+        '      flk.className = \'ag-v2-snow-flake\';',
+        '      if (flk.style) {',
+        "        flk.style.setProperty('--sf-x', x);",
+        "        flk.style.setProperty('--sf-s', s);",
+        "        flk.style.setProperty('--sf-d', d);",
+        "        flk.style.setProperty('--sf-del', del);",
+        "        flk.style.setProperty('--sf-dx', dx);",
+        '      }',
+        '      snowFlakesEl.appendChild(flk);',
+        '    }',
+        '    hostEl.appendChild(snowFlakesEl);',
+        '',
+        '    const snowRidgeEl = markNoTrOwned(doc.createElement(\'div\'));',
+        '    snowRidgeEl.className = \'ag-v2-snow-ridge\';',
+        '    snowRidgeEl.setAttribute(\'data-testid\', \'ag-permanent-white-snow\');',
+        '    snowRidgeEl.setAttribute(\'aria-hidden\', \'true\');',
+        '    const snowSvgUri = `url("data:image/svg+xml,${encodeURIComponent(\'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 14" preserveAspectRatio="none"><defs><linearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#ffffff"/><stop offset="68%" stop-color="#f8fafc"/><stop offset="100%" stop-color="#e8eef6"/></linearGradient></defs><path d="M2,13 C18,6 42,5 68,8 C94,11 118,5 152,6 C188,7 210,11 246,8 C282,5 314,6 346,9 C378,12 408,5 446,6 C482,7 508,11 544,8 C580,5 612,6 646,9 C680,11 714,5 742,8 C751,9 756,11 758,13 Z" fill="url(#sg)" stroke="rgba(148,163,184,0.48)" stroke-width="0.9"/><path d="M8,11.5 C26,6.5 46,6.2 68,8.5 C94,11 120,6.2 152,7 C186,7.8 212,11 246,8.5 C282,6 314,7 346,9.5 C378,11.8 410,6.2 446,7 C480,7.8 508,11 544,8.5 C580,6 612,7 646,9.5 C678,11.2 712,6.4 742,8.8" fill="none" stroke="rgba(255,255,255,0.96)" stroke-width="1.2" stroke-linecap="round"/></svg>\')}")`;',
+        "    if (snowRidgeEl.style) Object.assign(snowRidgeEl.style, { backgroundImage: snowSvgUri, backgroundRepeat: 'no-repeat', backgroundSize: '100% 100%' });",
+        '    hostEl.appendChild(snowRidgeEl);',
+        '',
+        '    // 右侧角落微缩像素栖息地摆件（11 款 crispEdges SVG + 纯 GPU 三层氛围光，0 Canvas 0 innerHTML）',
+        '    const habStyleTok = {};',
+        '    ensureHabitatStyle(doc, habStyleTok);',
+        '    const habitatEl = markNoTrOwned(doc.createElement(\'div\'));',
+        '    habitatEl.className = \'ag-v2-habitat-prop\';',
+        '    habitatEl.setAttribute(\'aria-hidden\', \'true\');',
+        '    if (habitatEl.style) Object.assign(habitatEl.style, { position: \'absolute\', right: \'28px\', bottom: \'2px\', width: \'24px\', height: \'30px\', pointerEvents: \'none\', overflow: \'visible\', zIndex: \'16\', imageRendering: \'pixelated\', backgroundRepeat: \'no-repeat\', backgroundSize: \'24px 30px\' });',
+        '    hostEl.appendChild(habitatEl);',
+      ].join('\n'),
+      'dual-mascot-rig permanent white snow mount'
+    );
+    out = replaceExact(
+      out,
+      "          crystal: crystalActive, crystalBob: cBob, eyeScan, noShadow: noSh,\n          dir: a.faceDir || (a.vx < 0 || a.patrolDir < 0 ? 'left' : 'right'),",
+      "          crystal: crystalActive, crystalBob: cBob, eyeScan, noShadow: noSh, hasRider,\n          dir: a.faceDir || (a.vx < 0 || a.patrolDir < 0 ? 'left' : 'right'),",
+      'dual-mascot-rig pass hasRider'
+    );
+    if (dryRun) {
+      console.log('[dry-run] Would patch dual-mascot-rig.js');
+    } else {
+      writeWithEol(mascotRigPath, out, eol);
+      mascotChanged = true;
+      console.log('[patch] Patched dual-mascot-rig.js (permanent white snow + mascot Santa hats/snow + right charm).');
+    }
+  }
+}
+
 if (dryRun) process.exit(0);
 
-// 5. Validate syntax with `node --check`
-for (const file of [pickerPath, sliderPath, rippleCorePath, rippleHostPath]) {
+// 6. Validate syntax with `node --check`
+for (const file of [pickerPath, sliderPath, rippleCorePath, rippleHostPath, mascotRigPath]) {
   execFileSync(process.execPath, ['--check', file], { stdio: 'inherit' });
 }
 console.log('[patch] Syntax check passed for all patched obsidian-prism modules.');
 
-// 6. Refresh detached obsidian-prism daemon (never touches Antigravity.exe)
-if (!noRestart && (pickerChanged || sliderChanged || rippleCoreChanged || rippleHostChanged)) {
+// 7. Refresh detached obsidian-prism daemon (never touches Antigravity.exe)
+if (!noRestart && (pickerChanged || sliderChanged || rippleCoreChanged || rippleHostChanged || mascotChanged)) {
   const pidPath = join(prismDir, '.daemon.pid');
   const cacheFile = join(prismDir, '.bundle-cache.json');
   const cacheDir = join(prismDir, '.bundle-cache');

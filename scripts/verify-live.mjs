@@ -71,6 +71,19 @@ try {
     const rRect = runGroupMount?.getBoundingClientRect();
     const sidebarTopLeftOk = (!pRect || !mRect) ? null : Boolean(pRect.width >= 150 && mRect.top >= pRect.bottom - 2 && (!rRect || rRect.top >= mRect.bottom - 2));
     const runningSidebar = Array.from(document.querySelectorAll('.pt-run-item[data-agy-sb-running="true"], [data-testid="conversation-row-sidebar"][data-agy-sb-running="true"]'));
+    const permanentSnowEl = document.querySelector('[data-testid="ag-permanent-white-snow"]');
+    const rightCharmEl = document.querySelector('.ag-v2-habitat-prop');
+    const rightCharmVisible = Boolean(rightCharmEl && getComputedStyle(rightCharmEl).display !== 'none' && Number(getComputedStyle(rightCharmEl).opacity) >= 0.9);
+    const winterHatsMounted = Array.from(document.querySelectorAll('.ag-v2-mascot-actor canvas')).filter((cv) => {
+      if (!cv || !cv.width || !cv.height) return false;
+      try {
+        const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
+        for (let i = 0; i < d.length; i += 4) {
+          if (d[i + 3] > 200 && d[i] === 229 && d[i + 1] === 57 && d[i + 2] === 53) return true;
+        }
+      } catch {}
+      return false;
+    }).length;
     const runningHighlightedAll = runningSidebar.length === 0
       ? null
       : runningSidebar.every((el) => {
@@ -111,6 +124,9 @@ try {
       turnMetaCardRows,
       rippleCanvasFilter,
       sidebarTopLeftOk,
+      permanentSnowExists: Boolean(permanentSnowEl),
+      rightCharmVisible,
+      winterHatsCount: winterHatsMounted,
       runningSidebarCount: runningSidebar.length,
       runningHighlightedAll,
     };
@@ -128,6 +144,9 @@ try {
   if (report.turnMetaCount > 0 && report.turnMetaCardRows < 2) failures.push('Turn-end meta card missing structured telemetry rows');
   if (report.rippleCanvasFilter && report.rippleCanvasFilter !== 'none') failures.push(`Expected ripple canvas filter=none, got ${report.rippleCanvasFilter}`);
   if (report.sidebarTopLeftOk === false) failures.push('Top-left sidebar Powertools/RunningGroup layout is horizontally overlapping');
+  if (!report.permanentSnowExists) failures.push('Permanent pure-white composer snow ridge is missing');
+  if (!report.rightCharmVisible) failures.push('Right-side pixel habitat charm (.ag-v2-habitat-prop) is missing or hidden');
+  if (report.winterHatsCount < 3) failures.push(`Expected >= 3 mascots wearing pixel Santa hats, got ${report.winterHatsCount}`);
   if (report.runningHighlightedAll === false) failures.push('One or more running sidebar items are not continuously highlighted');
 
   if (failures.length > 0) {

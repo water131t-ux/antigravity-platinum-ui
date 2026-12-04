@@ -32,6 +32,10 @@ All upstream copyrights and licenses remain with their respective authors.
      stutter via LUT `boostSpeeds`, click-source capping, zero CPU cloud noise
      in GPU mode, CFL-safe `1/400` stepping, and 60 FPS vsync during active
      conversation ripples.
+  4. `dual-mascot-rig.js`: adds a permanent pure-white composer snow ridge with
+     lightweight GPU snow motes, native `PX=3` pixel-art Santa hats & snow
+     dusting on all 4 mascots (rider-aware), and keeps `.ag-v2-habitat-prop`
+     always visible above the snow ridge.
 - In compliance with GPL-3.0, this repository is licensed under GPL-3.0 and
   preserves upstream `LICENSE` and attribution notices untouched.
 
