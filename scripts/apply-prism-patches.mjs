@@ -11,21 +11,21 @@
  * restarts ONLY the detached obsidian-prism daemon (never Antigravity.exe),
  * and hot-refreshes the live effort-slider stylesheet if CDP is active.
  */
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
-const require = createRequire(import.meta.url);
 const dryRun = process.argv.includes('--dry-run');
 const noRestart = process.argv.includes('--no-restart');
 const prismDir = join(homedir(), '.gemini', 'config', 'plugins', 'obsidian-prism');
 
 const pickerPath = join(prismDir, 'vendor', 'periodic-picker', 'periodic-2d-picker.js');
 const sliderPath = join(prismDir, 'vendor', 'effort-slider', 'upstream-client.js');
+const rippleCorePath = join(prismDir, 'ripple-core.js');
+const rippleHostPath = join(prismDir, 'home-ripple-host.js');
 
-if (!existsSync(pickerPath) || !existsSync(sliderPath)) {
+if (!existsSync(pickerPath) || !existsSync(sliderPath) || !existsSync(rippleCorePath) || !existsSync(rippleHostPath)) {
   console.error(`[patch] obsidian-prism not found under ${prismDir}`);
   process.exit(1);
 }
@@ -281,20 +281,226 @@ let sliderChanged = false;
   }
 }
 
+// 3. Patch ripple-core.js (LUT boostSpeeds, click source cap, GPU-mode zero CPU cloud noise, CFL-safe 1/400 step)
+let rippleCoreChanged = false;
+{
+  const { text, eol } = readNormalized(rippleCorePath);
+  const marker = 'BOOST_EXP_LUT';
+  if (text.includes(marker)) {
+    console.log('[patch] ripple-core.js already patched.');
+  } else {
+    let out = text;
+    out = replaceExact(
+      out,
+      '  const WAVE_STEP = 1 / 600;',
+      [
+        '  /* Local modifications (GPL-3.0): smooth rapid-click ripple perf (LUT boostSpeeds, click source cap, GPU-mode zero CPU cloud noise) */',
+        '  const WAVE_STEP = 1 / 400;',
+        '  const BOOST_EXP_LUT = new Float32Array(257);',
+        '  for (let i = 0; i <= 256; i++) BOOST_EXP_LUT[i] = M.exp(-M.sqrt(i / 256) * 2.8);',
+      ].join('\n'),
+      'ripple-core WAVE_STEP + LUT'
+    );
+    out = replaceExact(
+      out,
+      '    let baseSpeedPrimed = false;\n    let actC0 = columns;',
+      '    let baseSpeedPrimed = false;\n    let lastBoostC = -999, lastBoostR = -999;\n    let actC0 = columns;',
+      'ripple-core lastBoost vars'
+    );
+    out = replaceExact(
+      out,
+      [
+        '    function boostSpeeds(column, row, reachPx, boost, falloff) {',
+        '      primeFarBaseline();',
+        '      const maxSq = reachPx * reachPx, rC = M.ceil(reachPx / cellWidth), rR = M.ceil(reachPx / cellHeight);',
+        '      const r0 = M.max(0, row - rR), r1 = M.min(rows - 1, row + rR), c0 = M.max(0, column - rC), c1 = M.min(columns - 1, column + rC);',
+        '      for (let r = r0; r <= r1; r++) {',
+        '        const dy = (r - row) * cellHeight, dy2 = dy * dy, rB = r * columns;',
+        '        for (let c = c0; c <= c1; c++) {',
+        '          const dx = (c - column) * cellWidth, d2 = dx * dx + dy2;',
+        '          if (d2 > maxSq) continue;',
+        '          const cell = rB + c, sp = (RIPPLE.speedFar + boost * M.exp(-M.sqrt(d2) / falloff)) * speedFactor[cell], sq = sp * sp;',
+        '          if (sq > speedSquared[cell]) speedSquared[cell] = sq;',
+        '        }',
+        '      }',
+        '    }',
+        '    const raiseSpeeds = (c, r) => boostSpeeds(c, r, RIPPLE.speedFalloff * 4.6, RIPPLE.speedNear - RIPPLE.speedFar, RIPPLE.speedFalloff);',
+        '    const raiseWakeSpeeds = (c, r, sn) => boostSpeeds(c, r, RIPPLE.speedFalloff * 0.65, (RIPPLE.speedNear - RIPPLE.speedFar) * (0.14 + 0.14 * sn), RIPPLE.speedFalloff * 0.55);',
+      ].join('\n'),
+      [
+        '    function boostSpeeds(column, row, reachPx, boost, falloff, useLut) {',
+        '      primeFarBaseline();',
+        '      const maxSq = reachPx * reachPx, invMaxSq = maxSq > 0 ? 256 / maxSq : 0;',
+        '      const rC = M.ceil(reachPx / cellWidth), rR = M.ceil(reachPx / cellHeight);',
+        '      const r0 = M.max(0, row - rR), r1 = M.min(rows - 1, row + rR), c0 = M.max(0, column - rC), c1 = M.min(columns - 1, column + rC);',
+        '      const far = RIPPLE.speedFar;',
+        '      for (let r = r0; r <= r1; r++) {',
+        '        const dy = (r - row) * cellHeight, dy2 = dy * dy, rB = r * columns;',
+        '        for (let c = c0; c <= c1; c++) {',
+        '          const dx = (c - column) * cellWidth, d2 = dx * dx + dy2;',
+        '          if (d2 > maxSq) continue;',
+        '          const cell = rB + c;',
+        '          const k = useLut ? BOOST_EXP_LUT[(d2 * invMaxSq + 0.5) | 0] : M.exp(-M.sqrt(d2) / falloff);',
+        '          const sp = (far + boost * k) * speedFactor[cell], sq = sp * sp;',
+        '          if (sq > speedSquared[cell]) speedSquared[cell] = sq;',
+        '        }',
+        '      }',
+        '    }',
+        '    const raiseSpeeds = (c, r) => {',
+        '      if (moving && baseSpeedPrimed && M.abs(c - lastBoostC) <= 6 && M.abs(r - lastBoostR) <= 4) return;',
+        '      lastBoostC = c; lastBoostR = r;',
+        '      boostSpeeds(c, r, RIPPLE.speedFalloff * 2.8, RIPPLE.speedNear - RIPPLE.speedFar, RIPPLE.speedFalloff, true);',
+        '    };',
+        '    const raiseWakeSpeeds = (c, r, sn) => boostSpeeds(c, r, RIPPLE.speedFalloff * 0.65, (RIPPLE.speedNear - RIPPLE.speedFar) * (0.14 + 0.14 * sn), RIPPLE.speedFalloff * 0.55, false);',
+      ].join('\n'),
+      'ripple-core boostSpeeds'
+    );
+    out = replaceExact(
+      out,
+      '        baseSpeedPrimed = false;\n        actC0 = columns;',
+      '        baseSpeedPrimed = false;\n        lastBoostC = -999;\n        lastBoostR = -999;\n        actC0 = columns;',
+      'ripple-core reset lastBoost'
+    );
+    out = replaceExact(
+      out,
+      [
+        '        const delay = nP(o?.delay, 0);',
+        '        sources.push({',
+        '          column: c,',
+        '          row: r,',
+        '          time: 0,',
+        '          delay,',
+        '          duration,',
+        '          radiusScale,',
+        '          amplitudeScale: baseAmp * injectGain(),',
+        '          frequency,',
+        '          skimmer: false,',
+        '        });',
+        '        load += loadWeight;',
+        '        moving = true;',
+      ].join('\n'),
+      [
+        '        const delay = nP(o?.delay, 0);',
+        '        const ampScaled = baseAmp * injectGain();',
+        '        if (delay === 0) {',
+        '          let clickCount = 0, oldestClick = -1;',
+        '          for (let i = 0; i < sources.length; i++) {',
+        '            const s = sources[i];',
+        '            if (s.skimmer) continue;',
+        '            clickCount++;',
+        '            if (oldestClick < 0) oldestClick = i;',
+        '            if (s.delay === 0 && s.time < 0.065 && M.abs(s.column - c) <= 4 && M.abs(s.row - r) <= 2) {',
+        '              s.column = c; s.row = r; s.time = 0;',
+        '              s.amplitudeScale = M.min(1.6, M.max(s.amplitudeScale, ampScaled) * 1.08);',
+        '              load = M.min(4, load + loadWeight * 0.5);',
+        '              moving = true;',
+        '              return;',
+        '            }',
+        '          }',
+        '          if (clickCount >= 6 && oldestClick >= 0) sources.splice(oldestClick, 1);',
+        '        }',
+        '        sources.push({',
+        '          column: c,',
+        '          row: r,',
+        '          time: 0,',
+        '          delay,',
+        '          duration,',
+        '          radiusScale,',
+        '          amplitudeScale: ampScaled,',
+        '          frequency,',
+        '          skimmer: false,',
+        '        });',
+        '        load = M.min(5, load + loadWeight);',
+        '        moving = true;',
+      ].join('\n'),
+      'ripple-core click source cap'
+    );
+    out = replaceExact(
+      out,
+      '        const needCpuCloud = !isGpuMod || waveActive || glowing || burst > 0;\n        const drift = needCpuCloud ? M.floor((seconds * RIPPLE.cloudDrift) / cellWidth) : 0;',
+      '        const needCpuCloud = !isGpuMod;\n        const drift = needCpuCloud ? M.floor((seconds * RIPPLE.cloudDrift) / cellWidth) : 0;',
+      'ripple-core skip GPU CPU cloud'
+    );
+    out = replaceExact(
+      out,
+      '            let alpha = isGpuMod && lit === 0 ? idleAlpha : idleAlpha * (colClouds[column] || (colClouds[column] = cloudColumn(column + drift)))[row] * breath;',
+      '            let alpha = isGpuMod ? (lit === 0 ? idleAlpha : idleAlpha * (0.72 + 0.28 * patch[cell]) * breath) : idleAlpha * (colClouds[column] || (colClouds[column] = cloudColumn(column + drift)))[row] * breath;',
+      'ripple-core lit alpha without cloudColumn'
+    );
+    if (dryRun) {
+      console.log('[dry-run] Would patch ripple-core.js');
+    } else {
+      writeWithEol(rippleCorePath, out, eol);
+      rippleCoreChanged = true;
+      console.log('[patch] Patched ripple-core.js (LUT boostSpeeds + click cap + zero GPU CPU-cloud noise).');
+    }
+  }
+}
+
+// 4. Patch home-ripple-host.js (unlock smooth 60fps vsync during active conv ripples in medium mode)
+let rippleHostChanged = false;
+{
+  const { text, eol } = readNormalized(rippleHostPath);
+  const marker = 'activeConvWave';
+  if (text.includes(marker)) {
+    console.log('[patch] home-ripple-host.js already patched.');
+  } else {
+    const target = [
+      '      const minGap = (!isC() || st.convLevel === \'full\') && (wv?.active?.() || (as.active && lsa > 0 && now - lsa < 650) || (tideAt > 0 && now - tideAt < 480)) ? (isC() ? max(16, rawGap) : rawGap) : max(33, rawGap);',
+      '      if (!still && drawn && !f1 && minGap > 0 && lastDraw > 0 && now - lastDraw < minGap && !hP()) {',
+      '        const rem = minGap - (now - lastDraw);',
+      '        if (isST() && rem > max(8, vsDt + 2)) { timer = cT(timer); timer = ST(() => { timer = 0; wake(); }, max(4, ceil(rem))); } else wake();',
+      '        return;',
+      '      }',
+      '      lastDraw = now;',
+      '      const dt = still ? 0 : wSlp ? min(16, max(0, now - prev)) : cl(now - prev, 0, 50);',
+      '      aT = aT === null ? now : aT + dt; wSlp = 0;',
+      '      if (cv) wv.advance(still ? 0 : cl(dt / 1000, 0, 0.05), 12);',
+    ].join('\n');
+    const replacement = [
+      '      // Local modification (GPL-3.0): unlock smooth 60fps vsync during active conv ripples in medium mode (no 30fps setTimeout stutter)',
+      '      const activeConvWave = isC() && (st.convLevel === \'full\' || st.convLevel === \'medium\') && Boolean(wv?.active?.());',
+      '      const minGap = (activeConvWave || ((!isC() || st.convLevel === \'full\') && (wv?.active?.() || (as.active && lsa > 0 && now - lsa < 650) || (tideAt > 0 && now - tideAt < 480)))) ? (isC() ? max(15, rawGap) : rawGap) : max(33, rawGap);',
+      '      if (!still && drawn && !f1 && minGap > 0 && lastDraw > 0 && now - lastDraw < minGap && !hP()) {',
+      '        const rem = minGap - (now - lastDraw);',
+      '        if (!activeConvWave && isST() && rem > max(8, vsDt + 2)) { timer = cT(timer); timer = ST(() => { timer = 0; wake(); }, max(4, ceil(rem))); } else wake();',
+      '        return;',
+      '      }',
+      '      lastDraw = now;',
+      '      const dt = still ? 0 : wSlp ? min(16, max(0, now - prev)) : cl(now - prev, 0, 50);',
+      '      aT = aT === null ? now : aT + dt; wSlp = 0;',
+      '      if (cv) wv.advance(still ? 0 : cl(dt / 1000, 0, 0.05), activeConvWave ? 8 : 12);',
+    ].join('\n');
+    const updated = replaceExact(text, target, replacement, 'home-ripple-host 60fps conv waves');
+    if (dryRun) {
+      console.log('[dry-run] Would patch home-ripple-host.js');
+    } else {
+      writeWithEol(rippleHostPath, updated, eol);
+      rippleHostChanged = true;
+      console.log('[patch] Patched home-ripple-host.js (smooth 60fps vsync on active conv waves).');
+    }
+  }
+}
+
 if (dryRun) process.exit(0);
 
-// 3. Validate syntax with `node --check`
-for (const file of [pickerPath, sliderPath]) {
+// 5. Validate syntax with `node --check`
+for (const file of [pickerPath, sliderPath, rippleCorePath, rippleHostPath]) {
   execFileSync(process.execPath, ['--check', file], { stdio: 'inherit' });
 }
-console.log('[patch] Syntax check passed for patched obsidian-prism modules.');
+console.log('[patch] Syntax check passed for all patched obsidian-prism modules.');
 
-// 4. Refresh detached obsidian-prism daemon (never touches Antigravity.exe)
-if (!noRestart && (pickerChanged || sliderChanged)) {
+// 6. Refresh detached obsidian-prism daemon (never touches Antigravity.exe)
+if (!noRestart && (pickerChanged || sliderChanged || rippleCoreChanged || rippleHostChanged)) {
   const pidPath = join(prismDir, '.daemon.pid');
-  const cachePath = join(prismDir, '.bundle-cache.json');
+  const cacheFile = join(prismDir, '.bundle-cache.json');
+  const cacheDir = join(prismDir, '.bundle-cache');
   if (existsSync(pidPath)) {
-    const oldPid = Number(readFileSync(pidPath, 'utf8').trim());
+    const raw = readFileSync(pidPath, 'utf8').trim();
+    let oldPid = Number(raw);
+    if (!Number.isInteger(oldPid) || oldPid <= 0) {
+      try { oldPid = Number(JSON.parse(raw)?.pid); } catch {}
+    }
     if (Number.isInteger(oldPid) && oldPid > 0) {
       try {
         process.kill(oldPid);
@@ -303,16 +509,22 @@ if (!noRestart && (pickerChanged || sliderChanged)) {
     }
     try { rmSync(pidPath, { force: true }); } catch {}
   }
-  if (existsSync(cachePath)) {
-    rmSync(cachePath, { force: true });
-    console.log('[daemon] Cleared .bundle-cache.json');
+  for (const cacheTarget of [cacheFile, cacheDir]) {
+    if (existsSync(cacheTarget)) {
+      rmSync(cacheTarget, { recursive: true, force: true });
+      console.log(`[daemon] Cleared ${cacheTarget}`);
+    }
   }
 
-  const breakawayPath = join(prismDir, 'src', 'platform', 'breakaway-spawn.cjs');
   const daemonMain = join(prismDir, 'sidecars', 'daemon', 'main.mjs');
-  if (existsSync(breakawayPath) && existsSync(daemonMain)) {
-    const { spawnBreakawayNodeProcess } = require(breakawayPath);
-    spawnBreakawayNodeProcess(process.execPath, [daemonMain], { cwd: prismDir });
-    console.log('[daemon] Respawned detached obsidian-prism daemon.');
+  if (existsSync(daemonMain)) {
+    const child = spawn(process.execPath, [daemonMain], {
+      cwd: prismDir,
+      detached: true,
+      stdio: 'ignore',
+      windowsHide: true,
+    });
+    child.unref();
+    console.log(`[daemon] Respawned detached obsidian-prism daemon (PID ${child.pid}).`);
   }
 }

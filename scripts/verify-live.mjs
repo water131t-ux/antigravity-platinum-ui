@@ -59,8 +59,17 @@ try {
     const bubble = document.querySelector('[data-testid="user-input-step"] [data-testid="user-message-bubble"], [data-testid="user-input-step"] .agy-user-bubble');
     const sliderCss = document.getElementById('ag-codex-effort-slider-styles')?.textContent || '';
     const turnMetas = Array.from(document.querySelectorAll('[data-testid="agy-turn-meta"]'));
-    const lastTurnMeta = turnMetas.at(-1);
-    const turnMetaCardRows = lastTurnMeta ? lastTurnMeta.querySelectorAll('[data-testid="agy-turn-meta-card"] .agy-tm-row').length : 0;
+    const turnMetaCards = Array.from(document.querySelectorAll('[data-testid="agy-turn-meta-card"]'));
+    const turnMetaCardRows = turnMetaCards.length ? turnMetaCards.at(-1).querySelectorAll('.agy-tm-row').length : 0;
+    const rippleCv = document.querySelector('.ag-cs-ripple-canvas');
+    const rippleCanvasFilter = rippleCv ? getComputedStyle(rippleCv).filter : null;
+    const pluginBtn = document.querySelector('[data-testid="plugins-button"]');
+    const mgmtMount = document.querySelector('[data-agy-powertools-root="management"]');
+    const runGroupMount = document.querySelector('[data-agy-powertools-root="sidebar-running-group"]');
+    const pRect = pluginBtn?.getBoundingClientRect();
+    const mRect = mgmtMount?.getBoundingClientRect();
+    const rRect = runGroupMount?.getBoundingClientRect();
+    const sidebarTopLeftOk = (!pRect || !mRect) ? null : Boolean(pRect.width >= 150 && mRect.top >= pRect.bottom - 2 && (!rRect || rRect.top >= mRect.bottom - 2));
     const runningSidebar = Array.from(document.querySelectorAll('.pt-run-item[data-agy-sb-running="true"], [data-testid="conversation-row-sidebar"][data-agy-sb-running="true"]'));
     const runningHighlightedAll = runningSidebar.length === 0
       ? null
@@ -98,7 +107,10 @@ try {
       userBubbleBg: bubble ? getComputedStyle(bubble).backgroundImage.slice(0, 120) : null,
       blockquoteOpaque,
       turnMetaCount: turnMetas.length,
+      turnMetaCardCount: turnMetaCards.length,
       turnMetaCardRows,
+      rippleCanvasFilter,
+      sidebarTopLeftOk,
       runningSidebarCount: runningSidebar.length,
       runningHighlightedAll,
     };
@@ -114,6 +126,8 @@ try {
   if (!report.sliderHasGpuClipPath) failures.push('Effort slider missing GPU clip-path patch');
   if (!report.sliderHasSilverGradient) failures.push('Effort slider missing platinum-silver gradient');
   if (report.turnMetaCount > 0 && report.turnMetaCardRows < 2) failures.push('Turn-end meta card missing structured telemetry rows');
+  if (report.rippleCanvasFilter && report.rippleCanvasFilter !== 'none') failures.push(`Expected ripple canvas filter=none, got ${report.rippleCanvasFilter}`);
+  if (report.sidebarTopLeftOk === false) failures.push('Top-left sidebar Powertools/RunningGroup layout is horizontally overlapping');
   if (report.runningHighlightedAll === false) failures.push('One or more running sidebar items are not continuously highlighted');
 
   if (failures.length > 0) {

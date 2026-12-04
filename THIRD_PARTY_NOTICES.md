@@ -10,9 +10,9 @@ All upstream copyrights and licenses remain with their respective authors.
 - **Usage**: Installed via the upstream installer (`install.ps1`). This skill
   merges a curated visual/telemetry settings preset, deploys `custom.css` into
   the user's `agy-powertools` plugin data directory, and applies an idempotent
-  local telemetry patch (`scripts/apply-powertools-patches.mjs`) to
-  `lib/session-parser.mjs` and `lib/native-ui.js` for the turn-end summary line
-  and structured hover detail card.
+  local patch (`scripts/apply-powertools-patches.mjs`) to `lib/session-parser.mjs`
+  and `lib/native-ui.js` for the turn-end summary line, structured hover detail
+  card, and top-left sidebar `flex-col` anchor fix.
 
 ## 2. Obsidian Prism
 - **Repository**: https://github.com/RMvdesi/obsidian-prism
@@ -28,6 +28,10 @@ All upstream copyrights and licenses remain with their respective authors.
      updates with GPU `clip-path`, removes per-frame star teardown/rebuild during
      drag, and upgrades the `mono` accent palette (slider energy bar, Claude
      dither canvas, and max-tier flash) to bright brushed platinum-silver.
+  3. `ripple-core.js` & `home-ripple-host.js`: eliminates rapid-click backdrop
+     stutter via LUT `boostSpeeds`, click-source capping, zero CPU cloud noise
+     in GPU mode, CFL-safe `1/400` stepping, and 60 FPS vsync during active
+     conversation ripples.
 - In compliance with GPL-3.0, this repository is licensed under GPL-3.0 and
   preserves upstream `LICENSE` and attribution notices untouched.
 

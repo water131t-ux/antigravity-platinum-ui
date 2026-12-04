@@ -24,8 +24,8 @@ html[data-agy-compact] [data-testid="agent-response"] :is(p, li, blockquote) {
 /* Crisp bright chrome-silver rings & high-clarity ripple ink on original #F9F9F9 canvas */
 html[lang][data-ag-cs-style][data-ag-cs-accent="mono"]:not(.dark),
 html[lang][data-ag-cs-style][data-ag-cs-accent="mono"]:not(.dark) > body {
-  --ag-cs-ripple-ink: #64748B !important;
-  --ag-cs-ripple-wave: #334155 !important;
+  --ag-cs-ripple-ink: #475569 !important;
+  --ag-cs-ripple-wave: #1E293B !important;
   --_rr: conic-gradient(#94A3B8, #FFFFFF 105deg, #CBD5E1 190deg, #64748B 285deg, #94A3B8) !important;
   --_x4: conic-gradient(#94A3B8, #FFFFFF 110deg, #CBD5E1 195deg, #64748B 290deg, #94A3B8) !important;
   --_rb: linear-gradient(#FFFFFF, #CBD5E1 46%, #94A3B8) !important;
@@ -307,14 +307,17 @@ html.dark [data-testid="model-selector-panel"] .ces-ag-effort-value {
 /* ==========================================================================
    4. Bright Chrome White-Silver Lighting & Crisp Background Flow on #F9F9F9
    ========================================================================== */
-/* Boost ASCII background glyph ripple clarity on the native #F9F9F9 canvas */
+/* Keep ASCII ripple crisp natively via shader ink tokens (zero full-viewport CSS filter pass) */
 html[lang][data-ag-cs-style]:not(.dark) body .ag-cs-ripple-canvas {
   opacity: 1 !important;
-  filter: contrast(1.18) !important;
+  filter: none !important;
+  contain: strict !important;
 }
 
 html.dark[lang][data-ag-cs-style] body .ag-cs-ripple-canvas {
   opacity: 0.90 !important;
+  filter: none !important;
+  contain: strict !important;
 }
 
 /* Airy, luminous platinum-silver bottom horizon mist on native #F9F9F9 (zero dark/sooty cast) */

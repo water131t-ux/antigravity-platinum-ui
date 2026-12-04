@@ -117,16 +117,17 @@ let parserChanged = false;
   }
 }
 
-// 2. Patch lib/native-ui.js
+// 2. Patch lib/native-ui.js (turn-end telemetry card + sidebar flex-col anchor fix)
 let uiChanged = false;
 {
   const { text, eol } = readNormalized(uiPath);
-  const marker = 'data-testid\': \'agy-turn-meta-card\'';
-  if (text.includes(marker)) {
-    console.log('[pt-patch] lib/native-ui.js already patched.');
-  } else {
-    let out = text;
+  let out = text;
+  let dirty = false;
 
+  const turnMetaMarker = "data-testid': 'agy-turn-meta-card'";
+  if (out.includes(turnMetaMarker)) {
+    console.log('[pt-patch] lib/native-ui.js turn-end telemetry already patched.');
+  } else {
     const targetComp = [
       '    const turnValueSig = t => t ? JSON.stringify([t.turnNumber, t.status, t.stepIndexStart, t.stepIndexEnd,',
       '      t.durationMs, t.completedAtIso, t.toolCalls?.length, t.modelName, t.models, t.shortModel,',
@@ -340,7 +341,48 @@ let uiChanged = false;
     ].join('\n');
 
     out = replaceExact(out, targetMount, replacementMount, 'turnMeta mount site');
+    dirty = true;
+  }
 
+  // 2b. Fix top-left sidebar anchor when host wraps `a[href="/customizations"]` inside a horizontal `group/plugin-row`
+  const navAnchorMarker = 'while (navAnchor && navList && navAnchor.parentElement && navAnchor.parentElement !== navList)';
+  if (out.includes(navAnchorMarker)) {
+    console.log('[pt-patch] lib/native-ui.js sidebar navAnchor already patched.');
+  } else {
+    const targetNav = [
+      '      const customizations = document.querySelector(\'a[href="/customizations"]\');',
+      '      const navContainer = customizations ? null : document.querySelector(\'[data-testid="sidebar-navigation-items"]\');',
+      '      if (!pageInstalled && panels) pageInstalled = adapter.installPage(Boundary?()=>h(Boundary,{page:true},h(panels.Page)):panels.Page);',
+      '      if (customizations && panels) renderRoot(\'management-nav\', customizations.parentElement, customizations.nextSibling, customizations, h(SidebarEntry), \'management\', location.pathname);',
+      '      else if (navContainer && panels) renderRoot(\'management-nav\', navContainer, null, navContainer, h(SidebarEntry), \'management\', location.pathname);',
+      '      if(!options.enabled)return;',
+      '      const mgmtMount = roots.get(\'management-nav\')?.mount;',
+      '      const runningParent = mgmtMount?.parentElement || customizations?.parentElement || navContainer || null;',
+      '      const runningBefore = mgmtMount?.isConnected ? mgmtMount.nextSibling : (customizations?.nextSibling || null);',
+      '      const runningSource = customizations || navContainer || null;',
+    ].join('\n');
+
+    const replacementNav = [
+      '      const customizations = document.querySelector(\'a[href="/customizations"]\');',
+      '      const navList = customizations?.closest?.(\'[data-testid="sidebar-navigation-items"]\') || document.querySelector(\'[data-testid="sidebar-navigation-items"]\');',
+      '      let navAnchor = customizations;',
+      '      while (navAnchor && navList && navAnchor.parentElement && navAnchor.parentElement !== navList) navAnchor = navAnchor.parentElement;',
+      '      const navContainer = navAnchor ? null : navList;',
+      '      if (!pageInstalled && panels) pageInstalled = adapter.installPage(Boundary?()=>h(Boundary,{page:true},h(panels.Page)):panels.Page);',
+      '      if (navAnchor && panels) renderRoot(\'management-nav\', navAnchor.parentElement, navAnchor.nextSibling, navAnchor, h(SidebarEntry), \'management\', location.pathname);',
+      '      else if (navContainer && panels) renderRoot(\'management-nav\', navContainer, null, navContainer, h(SidebarEntry), \'management\', location.pathname);',
+      '      if(!options.enabled)return;',
+      '      const mgmtMount = roots.get(\'management-nav\')?.mount;',
+      '      const runningParent = mgmtMount?.parentElement || navAnchor?.parentElement || navContainer || null;',
+      '      const runningBefore = mgmtMount?.isConnected ? mgmtMount.nextSibling : (navAnchor?.nextSibling || null);',
+      '      const runningSource = navAnchor || navContainer || null;',
+    ].join('\n');
+
+    out = replaceExact(out, targetNav, replacementNav, 'sidebar navAnchor flex-col fix');
+    dirty = true;
+  }
+
+  if (dirty) {
     if (dryRun) {
       console.log('[dry-run] Would patch lib/native-ui.js');
     } else {
