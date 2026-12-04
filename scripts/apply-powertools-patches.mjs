@@ -30,8 +30,10 @@ const runtimeDir = join(homedir(), '.gemini', 'antigravity', 'plugin_data', 'agy
 const parserPath = join(ptDir, 'lib', 'session-parser.mjs');
 const uiPath = join(ptDir, 'lib', 'native-ui.js');
 const sidebarMonitorPath = join(ptDir, 'lib', 'native-sidebar-monitor.js');
+const i18nPath = join(ptDir, 'lib', 'native-i18n.js');
+const clientPath = join(ptDir, 'lib', 'native-client.js');
 
-if (!existsSync(parserPath) || !existsSync(uiPath) || !existsSync(sidebarMonitorPath)) {
+if (!existsSync(parserPath) || !existsSync(uiPath) || !existsSync(sidebarMonitorPath) || !existsSync(i18nPath) || !existsSync(clientPath)) {
   console.error(`[pt-patch] agy-powertools not found under ${ptDir}`);
   process.exit(1);
 }
@@ -679,6 +681,80 @@ let uiChanged = false;
     dirty = true;
   }
 
+  // 2c-2. Eliminate .agy-composer-footer:has() subtree invalidation, guard clearViewportProps on Windows,
+  // and skip isElementVisuallyHidden forced reflow while outlineGracePending is active
+  const footerAttrMarker = '.agy-composer-footer[data-agy-has-ring="1"]';
+  if (out.includes(footerAttrMarker)) {
+    console.log('[pt-patch] lib/native-ui.js composer-footer attribute & outline-grace optimization already patched.');
+  } else {
+    out = replaceExact(
+      out,
+      '      .agy-composer-footer:has([data-agy-powertools-root="ring"],[data-agy-powertools-root="subagent-composer"]) > :first-child{overflow:hidden}',
+      '      .agy-composer-footer[data-agy-has-ring="1"] > :first-child{overflow:hidden}',
+      'composer-footer replace :has() with data attribute'
+    );
+    out = replaceExact(
+      out,
+      [
+        '    const clearViewportProps = docEl => {',
+        "      docEl.removeAttribute?.('data-agy-linux-viewport');",
+        "      docEl.style?.removeProperty?.('--agy-viewport-width');",
+        "      docEl.style?.removeProperty?.('--agy-viewport-height');",
+        "      docEl.style?.removeProperty?.('--agy-viewport-excess-w');",
+        "      docEl.style?.removeProperty?.('--agy-viewport-excess-h');",
+        '    };',
+      ].join('\n'),
+      [
+        '    const clearViewportProps = docEl => {',
+        "      if (!docEl?.hasAttribute?.('data-agy-linux-viewport') && !docEl?.style?.getPropertyValue?.('--agy-viewport-width')) return;",
+        "      docEl.removeAttribute?.('data-agy-linux-viewport');",
+        "      docEl.style?.removeProperty?.('--agy-viewport-width');",
+        "      docEl.style?.removeProperty?.('--agy-viewport-height');",
+        "      docEl.style?.removeProperty?.('--agy-viewport-excess-w');",
+        "      docEl.style?.removeProperty?.('--agy-viewport-excess-h');",
+        '    };',
+      ].join('\n'),
+      'clearViewportProps Windows no-op guard'
+    );
+    out = replaceExact(
+      out,
+      [
+        '        parent.insertBefore(mount, before || null);',
+        '        entry = { root: ReactDOM.createRoot(mount), mount, parent, source, kind, sig: undefined };',
+      ].join('\n'),
+      [
+        '        parent.insertBefore(mount, before || null);',
+        "        if (kind === 'ring' || kind === 'subagent-composer') {",
+        "          const footerEl = parent?.closest?.('.agy-composer-footer');",
+        "          if (footerEl && footerEl.getAttribute?.('data-agy-has-ring') !== '1') footerEl.setAttribute?.('data-agy-has-ring', '1');",
+        '        }',
+        '        entry = { root: ReactDOM.createRoot(mount), mount, parent, source, kind, sig: undefined };',
+      ].join('\n'),
+      'renderRoot stamp data-agy-has-ring on composer footer'
+    );
+    out = replaceExact(
+      out,
+      [
+        '      const nativeOutlineVisible = Boolean(nativeOutline && !isElementVisuallyHidden(nativeOutline));',
+        '      if (nativeOutlineVisible) {',
+        '        clearOutlineGraceTimer();',
+        '        outlineReadyAt = 0;',
+        '      }',
+        '      const outlineGracePending = Boolean(outlineReadyAt && Date.now() < outlineReadyAt);',
+      ].join('\n'),
+      [
+        '      const outlineGracePending = Boolean(outlineReadyAt && Date.now() < outlineReadyAt);',
+        '      const nativeOutlineVisible = Boolean(nativeOutline && (outlineGracePending || !isElementVisuallyHidden(nativeOutline)));',
+        '      if (nativeOutlineVisible && !outlineGracePending) {',
+        '        clearOutlineGraceTimer();',
+        '        outlineReadyAt = 0;',
+        '      }',
+      ].join('\n'),
+      'skip isElementVisuallyHidden forced reflow during outlineGracePending'
+    );
+    dirty = true;
+  }
+
   if (dirty) {
     if (dryRun) {
       console.log('[dry-run] Would patch lib/native-ui.js');
@@ -888,16 +964,149 @@ let sidebarChanged = false;
   }
 }
 
+// 2e. Patch lib/native-i18n.js (TreeWalker FILTER_REJECT pruning for KaTeX/markdown/SVG/hardExcluded subtrees)
+let i18nChanged = false;
+{
+  const { text, eol } = readNormalized(i18nPath);
+  const marker = 'NodeFilter.SHOW_ELEMENT|NodeFilter.SHOW_TEXT';
+  if (text.includes(marker)) {
+    console.log('[pt-patch] lib/native-i18n.js already patched.');
+  } else {
+    const out = replaceExact(
+      text,
+      [
+        '    function scan(root){',
+        '      if(disposed||!root)return;',
+        '      if(root.nodeType===3){textNode(root);return;}',
+        '      if(root.nodeType!==1&&root.nodeType!==9)return;',
+        '      if(root.nodeType===1)attributes(root);',
+        '      if (root.nodeType===1 && root.closest(excluded)) {',
+        '        if (root.closest(hardExcluded)) return;',
+        '        if (!root.closest(menuRoles)) {',
+        '          for (const menu of root.querySelectorAll?.(menuRoles) || []) {',
+        '            if (!menu.parentElement?.closest?.(menuRoles)) scan(menu);',
+        '          }',
+        '          return;',
+        '        }',
+        '      }',
+        '      const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let node;',
+        '      while((node=walker.nextNode()))textNode(node);',
+        "      for(const el of root.querySelectorAll?.('[placeholder],[title]')||[])attributes(el);",
+        '    }',
+      ].join('\n'),
+      [
+        '    function scan(root){',
+        '      if(disposed||!root)return;',
+        '      if(root.nodeType===3){textNode(root);return;}',
+        '      if(root.nodeType!==1&&root.nodeType!==9)return;',
+        '      if(root.nodeType===1){',
+        "        if(root.matches?.(hardExcluded)||root.tagName==='SVG'||root.classList?.contains?.('katex'))return;",
+        '        attributes(root);',
+        '        if(root.closest(excluded)){',
+        '          if(root.closest(hardExcluded))return;',
+        '          if(!root.closest(menuRoles)){',
+        '            for(const menu of root.querySelectorAll?.(menuRoles)||[]){',
+        '              if(!menu.parentElement?.closest?.(menuRoles))scan(menu);',
+        '            }',
+        '            return;',
+        '          }',
+        '        }',
+        '      }',
+        '      const walker=document.createTreeWalker(root,NodeFilter.SHOW_ELEMENT|NodeFilter.SHOW_TEXT,{',
+        '        acceptNode(n){',
+        '          if(n.nodeType===3)return NodeFilter.FILTER_ACCEPT;',
+        "          if(n.tagName==='SVG'||n.classList?.contains?.('katex')||n.matches?.(hardExcluded))return NodeFilter.FILTER_REJECT;",
+        '          if(n.matches?.(responseBody)){',
+        '            if(n.querySelector?.(menuRoles))return NodeFilter.FILTER_SKIP;',
+        '            return NodeFilter.FILTER_REJECT;',
+        '          }',
+        '          return NodeFilter.FILTER_SKIP;',
+        '        }',
+        '      });',
+        '      let node;',
+        '      while((node=walker.nextNode()))textNode(node);',
+        "      for(const el of root.querySelectorAll?.('[placeholder],[title]')||[])attributes(el);",
+        '    }',
+      ].join('\n'),
+      'native-i18n TreeWalker FILTER_REJECT subtree pruning'
+    );
+    if (dryRun) {
+      console.log('[dry-run] Would patch lib/native-i18n.js');
+    } else {
+      writeWithEol(i18nPath, out, eol);
+      i18nChanged = true;
+      console.log('[pt-patch] Patched lib/native-i18n.js.');
+    }
+  }
+}
+
+// 2f. Patch lib/native-client.js (O(1) cached pageSource & composer-card scoped collectActiveChildren)
+let clientChanged = false;
+{
+  const { text, eol } = readNormalized(clientPath);
+  const marker = 'cachedPageSourceEl';
+  if (text.includes(marker)) {
+    console.log('[pt-patch] lib/native-client.js already patched.');
+  } else {
+    let out = text;
+    out = replaceExact(
+      out,
+      '  const pageSource = () => document.querySelector(\'[aria-label="Message input"],[data-agy-original-aria-label="Message input"]\') || document.querySelector(\'a[href="/customizations"]\') || document.querySelector(\'#root\')?.firstElementChild || document.body?.firstElementChild;',
+      [
+        '  let cachedPageSourceEl = null;',
+        '  const pageSource = () => {',
+        '    if (cachedPageSourceEl?.isConnected) return cachedPageSourceEl;',
+        "    const card = typeof document.getElementsByClassName === 'function' ? document.getElementsByClassName('surface-composer-card')[0] : null;",
+        '    const msg = card?.querySelector?.(\'[aria-label="Message input"],[data-agy-original-aria-label="Message input"]\')',
+        '      || document.querySelector(\'[aria-label="Message input"],[data-agy-original-aria-label="Message input"]\');',
+        '    if (msg) { cachedPageSourceEl = msg; return msg; }',
+        '    return document.querySelector(\'a[href="/customizations"]\') || document.querySelector(\'#root\')?.firstElementChild || document.body?.firstElementChild;',
+        '  };',
+      ].join('\n'),
+      'native-client O(1) cached pageSource'
+    );
+    out = replaceExact(
+      out,
+      [
+        "      const inputs = typeof document?.querySelectorAll === 'function'",
+        '        ? [...document.querySelectorAll(\'[aria-label="Message input"],[data-agy-original-aria-label="Message input"],[data-testid="agent-input-box"]\')]',
+        '        : [];',
+      ].join('\n'),
+      [
+        "      const cards = typeof document?.getElementsByClassName === 'function' ? [...document.getElementsByClassName('surface-composer-card')] : [];",
+        '      const inputs = [];',
+        '      for (const card of cards) {',
+        '        const box = card.closest?.(\'[data-testid="agent-input-box"]\');',
+        '        if (box) inputs.push(box);',
+        '        const msg = card.querySelector?.(\'[aria-label="Message input"],[data-agy-original-aria-label="Message input"]\');',
+        '        if (msg) inputs.push(msg);',
+        '      }',
+        "      if (!inputs.length && typeof document?.querySelectorAll === 'function') {",
+        '        inputs.push(...document.querySelectorAll(\'[aria-label="Message input"],[data-agy-original-aria-label="Message input"],[data-testid="agent-input-box"]\'));',
+        '      }',
+      ].join('\n'),
+      'native-client composer-scoped collectActiveChildren'
+    );
+    if (dryRun) {
+      console.log('[dry-run] Would patch lib/native-client.js');
+    } else {
+      writeWithEol(clientPath, out, eol);
+      clientChanged = true;
+      console.log('[pt-patch] Patched lib/native-client.js.');
+    }
+  }
+}
+
 if (dryRun) process.exit(0);
 
 // 3. Syntax check
-for (const f of [parserPath, uiPath, sidebarMonitorPath]) {
+for (const f of [parserPath, uiPath, sidebarMonitorPath, i18nPath, clientPath]) {
   execFileSync(process.execPath, ['--check', f], { stdio: 'inherit' });
 }
 console.log('[pt-patch] Syntax check passed for all agy-powertools files.');
 
 // 4. Recycle ONLY the agy-powertools sidecar via its runtime control API (never Antigravity.exe)
-if (!noRestart && (parserChanged || uiChanged || sidebarChanged) && existsSync(runtimeDir)) {
+if (!noRestart && (parserChanged || uiChanged || sidebarChanged || i18nChanged || clientChanged) && existsSync(runtimeDir)) {
   const readRecords = () => readdirSync(runtimeDir)
     .filter(f => /^\d+-[\da-f-]+\.json$/.test(f))
     .map(f => {

@@ -92,6 +92,16 @@ try {
     const ptOutlineEl = document.querySelector('[data-agy-powertools-root="outline"]');
     const nativeNavVisible = Boolean(nativeNavEl && getComputedStyle(nativeNavEl).visibility !== 'hidden' && getComputedStyle(nativeNavEl).display !== 'none');
     const outlineOverlap = Boolean(nativeNavVisible && ptOutlineEl);
+    const focusHasOptimized = typeof window.__agPrismRestoreFocusHas === 'function' && Number(window.__agPrismFocusHasCount || 0) > 0;
+    let footerHasRuleCount = 0;
+    for (const sh of Array.from(document.styleSheets || [])) {
+      if (sh.href) continue;
+      try {
+        for (const r of Array.from(sh.cssRules || [])) {
+          if (r.selectorText?.includes('.agy-composer-footer:has(')) footerHasRuleCount++;
+        }
+      } catch {}
+    }
     const runningHighlightedAll = runningSidebar.length === 0
       ? null
       : runningSidebar.every((el) => {
@@ -141,6 +151,8 @@ try {
       sidebarGpuRimEnabled,
       prismTelOff,
       outlineOverlap,
+      focusHasOptimized,
+      footerHasRuleCount,
     };
   })()`);
 
@@ -164,6 +176,8 @@ try {
   if (!report.sidebarGpuRimEnabled) failures.push('GPU-composited sidebar breathing rim missing from custom.css');
   if (!report.prismTelOff) failures.push('Expected obsidian-prism telemetryModule=off to prevent daemon CDP polling');
   if (report.outlineOverlap) failures.push('Native conversation-navigator and Powertools outline are both mounted and overlapping');
+  if (!report.focusHasOptimized) failures.push('Expected runtime Tailwind :has(:focus-visible)->:focus-within optimizer to be active');
+  if (report.footerHasRuleCount > 0) failures.push(`Expected 0 .agy-composer-footer:has() rules, found ${report.footerHasRuleCount}`);
 
   if (failures.length > 0) {
     console.error('[verify] FAILED:\n - ' + failures.join('\n - '));

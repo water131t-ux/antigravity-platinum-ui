@@ -22,10 +22,15 @@ const prismDir = join(homedir(), '.gemini', 'config', 'plugins', 'obsidian-prism
 
 const pickerPath = join(prismDir, 'vendor', 'periodic-picker', 'periodic-2d-picker.js');
 const sliderPath = join(prismDir, 'vendor', 'effort-slider', 'upstream-client.js');
+const sliderCoexistPath = join(prismDir, 'vendor', 'effort-slider', 'slider-coexist.js');
+const hostI18nPath = join(prismDir, 'vendor', 'host-i18n', 'host-i18n-runtime.js');
 const rippleCorePath = join(prismDir, 'ripple-core.js');
 const rippleHostPath = join(prismDir, 'home-ripple-host.js');
+const rimCanvasPath = join(prismDir, 'prism-rim-canvas.js');
+const convAuraPath = join(prismDir, 'conv-aura.js');
 const mascotRigPath = join(prismDir, 'dual-mascot-rig.js');
 const uiRuntimePath = join(prismDir, 'ui-runtime.js');
+const teardownPath = join(prismDir, 'src', 'channels', 'teardown.cjs');
 
 if (!existsSync(pickerPath) || !existsSync(sliderPath) || !existsSync(rippleCorePath) || !existsSync(rippleHostPath) || !existsSync(mascotRigPath) || !existsSync(uiRuntimePath)) {
   console.error(`[patch] obsidian-prism not found under ${prismDir}`);
@@ -439,13 +444,14 @@ let rippleCoreChanged = false;
   }
 }
 
-// 4. Patch home-ripple-host.js (unlock smooth 60fps vsync during active conv ripples in medium mode)
+// 4. Patch home-ripple-host.js (unlock smooth 60fps vsync + defer drawFrame during 650ms conversation switch)
 let rippleHostChanged = false;
 {
   const { text, eol } = readNormalized(rippleHostPath);
-  const marker = 'activeConvWave';
-  if (text.includes(marker)) {
-    console.log('[patch] home-ripple-host.js already patched.');
+  let out = text;
+  let hostDirty = false;
+  if (out.includes('activeConvWave')) {
+    console.log('[patch] home-ripple-host.js 60fps vsync already patched.');
   } else {
     const target = [
       '      const minGap = (!isC() || st.convLevel === \'full\') && (wv?.active?.() || (as.active && lsa > 0 && now - lsa < 650) || (tideAt > 0 && now - tideAt < 480)) ? (isC() ? max(16, rawGap) : rawGap) : max(33, rawGap);',
@@ -473,13 +479,45 @@ let rippleHostChanged = false;
       '      aT = aT === null ? now : aT + dt; wSlp = 0;',
       '      if (cv) wv.advance(still ? 0 : cl(dt / 1000, 0, 0.05), activeConvWave ? 8 : 12);',
     ].join('\n');
-    const updated = replaceExact(text, target, replacement, 'home-ripple-host 60fps conv waves');
+    out = replaceExact(out, target, replacement, 'home-ripple-host 60fps conv waves');
+    hostDirty = true;
+  }
+  if (out.includes('__agPrismSwitchUntil')) {
+    console.log('[patch] home-ripple-host.js switch-window defer already patched.');
+  } else {
+    out = replaceExact(
+      out,
+      [
+        '    function drawFrame(now) {',
+        '      setRid(0); wanted = false;',
+        '      if (dead() || (rm !== st && rm !== null)) return;',
+        '      if (d.hidden) return reclaim();',
+        '      if (isC() && isCB()) return parkRipple();',
+      ].join('\n'),
+      [
+        '    function drawFrame(now) {',
+        '      setRid(0); wanted = false;',
+        '      if (dead() || (rm !== st && rm !== null)) return;',
+        '      if (d.hidden) return reclaim();',
+        '      if (isC() && isCB()) return parkRipple();',
+        '      // Local modification (GPL-3.0): defer ripple CPU advance/draw during brief conversation-switch window',
+        '      const swUntil = Number(winOf()?.__agPrismSwitchUntil || 0);',
+        '      if (swUntil > now && drawn && !f1) {',
+        '        if (isST()) { timer = cT(timer); timer = ST(() => { timer = 0; wake(); }, max(16, min(240, ceil(swUntil - now)))); }',
+        '        return;',
+        '      }',
+      ].join('\n'),
+      'home-ripple-host switch-window defer'
+    );
+    hostDirty = true;
+  }
+  if (hostDirty) {
     if (dryRun) {
       console.log('[dry-run] Would patch home-ripple-host.js');
     } else {
-      writeWithEol(rippleHostPath, updated, eol);
+      writeWithEol(rippleHostPath, out, eol);
       rippleHostChanged = true;
-      console.log('[patch] Patched home-ripple-host.js (smooth 60fps vsync on active conv waves).');
+      console.log('[patch] Patched home-ripple-host.js (60fps conv waves + switch-window defer).');
     }
   }
 }
@@ -829,7 +867,7 @@ let uiRuntimeChanged = false;
       'ui-runtime recentSwitch skipLay window'
     );
     if (dryRun) {
-      console.log('[dry-run] Would patch ui-runtime.js');
+      console.log('[dry-run] Would patch ui-runtime.js (zero-reflow clearance)');
     } else {
       writeWithEol(uiRuntimePath, out, eol);
       uiRuntimeChanged = true;
@@ -838,16 +876,283 @@ let uiRuntimeChanged = false;
   }
 }
 
+// 5b. Patch ui-runtime.js Round 4 (atomic Tailwind :has(:focus-visible)->:focus-within + switch window + O(1) findTkCards)
+{
+  const { text, eol } = readNormalized(uiRuntimePath);
+  if (text.includes('optimizeHostFocusHas') && text.includes('tkDocSnap')) {
+    console.log('[patch] ui-runtime.js Round 4 switch & CSS optimizer already patched.');
+  } else {
+    let out = text;
+    if (!out.includes('optimizeHostFocusHas')) {
+      out = replaceExact(
+        out,
+        'const cp = measured?.cp || measureCrabClearanceAll(), cards = cp.cs, primaryCard = cp.pc, primaryConv = cp.pv, ui = uiText(getLang()), mascotOn = isMascotEnabled(), hs = streamChoreoCtl.heroState, mg = modelGlyphCtl;',
+        'const cp = measured?.cp || measureCrabClearanceAll(lastConvSwitchAt > 0 && (pNow() - lastConvSwitchAt) < 650), cards = cp.cs, primaryCard = cp.pc, primaryConv = cp.pv, ui = uiText(getLang()), mascotOn = isMascotEnabled(), hs = streamChoreoCtl.heroState, mg = modelGlyphCtl;',
+        'ui-runtime syncComposers switch guard'
+      );
+      out = replaceExact(
+        out,
+        'const syncHostTurbo = (roots) => {\nlet sawRtl = false;',
+        [
+          'const focusHasDoneSheets = new WeakSet();',
+          'const focusHasBackups = [];',
+          'const FOCUS_HAS_RE = /:has\\(\\s*:is\\([^()]*:focus-visible[^()]*\\)\\s*\\)|:has\\([^()]*:focus-visible[^()]*\\)/g;',
+          'const optimizeHostFocusHas = () => {',
+          '  // Local modification (GPL-3.0): upgrade Tailwind v4 :has(...:focus-visible...) rules in-memory',
+          '  // to semantically equivalent :focus-within so DOM inserts never trigger Blink whole-subtree recalcs.',
+          '  safe(() => {',
+          '    for (const sheet of AF(D.styleSheets || [])) {',
+          "      if (!sheet || focusHasDoneSheets.has(sheet) || !sheet.href || !incS(sheet.href, 'compiled_tailwind')) continue;",
+          '      focusHasDoneSheets.add(sheet);',
+          '      const walk = (parent) => {',
+          '        let rules;',
+          '        try { rules = parent.cssRules; } catch { return; }',
+          '        if (!rules) return;',
+          '        for (let i = rules.length - 1; i >= 0; i--) {',
+          '          const r = rules[i];',
+          '          if (r && r.cssRules && r.cssRules.length && !r.selectorText) {',
+          '            walk(r);',
+          "          } else if (r && typeof r.cssText === 'string' && incS(r.cssText, ':has(') && incS(r.cssText, ':focus-visible')) {",
+          '            const orig = r.cssText;',
+          "            const repl = orig.replace(FOCUS_HAS_RE, ':focus-within');",
+          '            if (repl !== orig) {',
+          '              try {',
+          '                parent.insertRule(repl, i);',
+          '                parent.deleteRule(i + 1);',
+          '                focusHasBackups.push({ parent, idx: i, orig });',
+          '              } catch {}',
+          '            }',
+          '          }',
+          '        }',
+          '      };',
+          '      walk(sheet);',
+          '    }',
+          '    W.__agPrismRestoreFocusHas = restoreHostFocusHas;',
+          '    W.__agPrismFocusHasCount = focusHasBackups.length;',
+          '  });',
+          '};',
+          'const restoreHostFocusHas = () => {',
+          '  while (focusHasBackups.length) {',
+          '    const b = focusHasBackups.pop();',
+          '    safe(() => { b.parent.insertRule(b.orig, b.idx); b.parent.deleteRule(b.idx + 1); });',
+          '  }',
+          '  safe(() => { delete W.__agPrismRestoreFocusHas; delete W.__agPrismFocusHasCount; });',
+          '};',
+          'const syncHostTurbo = (roots) => {',
+          'optimizeHostFocusHas();',
+          'let sawRtl = false;',
+        ].join('\n'),
+        'ui-runtime optimizeHostFocusHas'
+      );
+      out = replaceExact(
+        out,
+        'const restoreHostTurbo = () => {\nconst css = savedAlertCss || byId(AH_ID)?.[K_TC];',
+        'const restoreHostTurbo = () => {\nrestoreHostFocusHas();\nconst css = savedAlertCss || byId(AH_ID)?.[K_TC];',
+        'ui-runtime restoreHostFocusHas'
+      );
+      out = replaceExact(
+        out,
+        '    if (sw) lastConvSwitchAt = pNow();\n    const recentSwitch = sw || (lastConvSwitchAt > 0 && (pNow() - lastConvSwitchAt) < 650);',
+        '    if (sw) { lastConvSwitchAt = pNow(); W.__agPrismSwitchUntil = lastConvSwitchAt + 650; }\n    const recentSwitch = sw || (lastConvSwitchAt > 0 && (pNow() - lastConvSwitchAt) < 650);',
+        'ui-runtime publish __agPrismSwitchUntil'
+      );
+      out = replaceExact(
+        out,
+        '          const cp = qs(cv, `${TK_SUB_SEL}, ${S_RP}`) ? measureCrabClearanceAll() : null;',
+        '          const cp = qs(cv, `${TK_SUB_SEL}, ${S_RP}`) ? measureCrabClearanceAll(lastConvSwitchAt > 0 && (pNow() - lastConvSwitchAt) < 650) : null;',
+        'ui-runtime deferred entry switch guard'
+      );
+      out = replaceExact(
+        out,
+        'const cp = measureCrabClearanceAll(), clList = isCaretOn() ? smoothCaretCtl.measureSnapshot(false, false) : null;',
+        'const cp = measureCrabClearanceAll(lastConvSwitchAt > 0 && (pNow() - lastConvSwitchAt) < 650), clList = isCaretOn() ? smoothCaretCtl.measureSnapshot(false, false) : null;',
+        'ui-runtime syncTakeoverNow switch guard'
+      );
+    }
+    if (!out.includes('tkDocSnap')) {
+      out = replaceExact(
+        out,
+        [
+          'const findTkCards = (sc) => {',
+          'if (!sc) return [];',
+          'const out = [], seen = new Set(), add = (e) => { if (e && !seen.has(e)) { seen.add(e); out.push(e); } };',
+          'for (const e of qa(sc, TK_SEL)) { if (!e[K_PE] || !cl(e[K_PE], TK_SEL)) add(e); }',
+          "for (const o of qa(sc, S_AQO)) { const h = cl(o, TK_SEL) || cl(o, '.agy-takeover-card') || o[K_PE]; if (h && h !== sc && h !== D.body && !qs(h, S_IB)) add(h); }",
+          'return out;',
+          '};',
+        ].join('\n'),
+        [
+          "const TK_ALL_SEL = TK_SEL + ',' + S_AQO;",
+          'let tkDocSnap = null, tkDocSnapAt = -1;',
+          'const findTkCards = (sc) => {',
+          'if (!sc) return [];',
+          'if (sc === D && tkDocSnap && pNow() - tkDocSnapAt < 24) return tkDocSnap;',
+          'if (sc !== D && tkDocSnap && pNow() - tkDocSnapAt < 24) return tkDocSnap.length ? tkDocSnap.filter((c) => sc.contains?.(c)) : [];',
+          'const out = [], seen = new Set(), add = (e) => { if (e && !seen.has(e)) { seen.add(e); out.push(e); } };',
+          'for (const n of qa(sc, TK_ALL_SEL)) {',
+          "  if (tidOf(n) === 'ask-question-option') {",
+          "    const h = cl(n, TK_SEL) || cl(n, '.agy-takeover-card') || n[K_PE];",
+          '    if (h && h !== sc && h !== D.body && !qs(h, S_IB)) add(h);',
+          '  } else if (!n[K_PE] || !cl(n[K_PE], TK_SEL)) {',
+          '    add(n);',
+          '  }',
+          '}',
+          'if (sc === D) { tkDocSnap = out; tkDocSnapAt = pNow(); }',
+          'return out;',
+          '};',
+        ].join('\n'),
+        'ui-runtime cached single-pass findTkCards'
+      );
+      out = replaceExact(
+        out,
+        [
+          'const measureCrabClearanceAll = (skipLay = false) => {',
+          'const cs = AF(qa(D, S_IBCC)), pc = resolveActivePrimaryCard(cs), pv = findConvForTarget(pc, pc);',
+          'const mOn = isMascotEnabled(), m = new Map(), pTk = new Set(), bc = new Map();',
+          'for (const c of pc ? [pc, ...cs.filter((x) => x !== pc)] : cs) bc.set(c, measureCardClr(c, cl(c, S_IB), c === pc && mOn, c === pc, m, pTk, skipLay));',
+          'const ad = detectVisibleDecisionTakeover(m, pv);',
+          'return { cs, pc, pv, bc, ad, awA: ad || detectVisibleDecisionTakeover(m, pv, true) };',
+          '};',
+        ].join('\n'),
+        [
+          'const measureCrabClearanceAll = (skipLay = false) => {',
+          'tkDocSnap = null; tkDocSnapAt = -1;',
+          'const docTk = findTkCards(D);',
+          "const cs = typeof D.getElementsByClassName === 'function' ? AF(D.getElementsByClassName('surface-composer-card')).filter((c) => !!cl(c, S_IB)) : AF(qa(D, S_IBCC));",
+          'const pc = resolveActivePrimaryCard(cs), pv = findConvForTarget(pc, pc);',
+          'const mOn = isMascotEnabled(), m = new Map(), pTk = new Set(), bc = new Map();',
+          'for (const c of pc ? [pc, ...cs.filter((x) => x !== pc)] : cs) bc.set(c, measureCardClr(c, cl(c, S_IB), c === pc && mOn, c === pc, m, pTk, skipLay));',
+          'const ad = docTk.length ? detectVisibleDecisionTakeover(m, pv) : false;',
+          'return { cs, pc, pv, bc, ad, awA: ad || (docTk.length ? detectVisibleDecisionTakeover(m, pv, true) : AF(qa(D, `[${A_TK}="1"]`)).some((el) => isTkInScope(el, pv) && !isHidEl(el, false, m))) };',
+          '};',
+        ].join('\n'),
+        'ui-runtime O(1) measureCrabClearanceAll'
+      );
+    }
+    if (dryRun) {
+      console.log('[dry-run] Would patch ui-runtime.js (Round 4 switch & focus-within optimizer)');
+    } else {
+      writeWithEol(uiRuntimePath, out, eol);
+      uiRuntimeChanged = true;
+      console.log('[patch] Patched ui-runtime.js (focus-within optimizer + switch window + O(1) clearance).');
+    }
+  }
+}
+
+// 5c. Patch prism-rim-canvas.js, conv-aura.js, slider-coexist.js, host-i18n-runtime.js, and teardown.cjs
+let extraSwitchChanged = false;
+if (existsSync(rimCanvasPath)) {
+  const { text, eol } = readNormalized(rimCanvasPath);
+  if (text.includes('__agPrismSwitchUntil')) {
+    console.log('[patch] prism-rim-canvas.js already patched.');
+  } else {
+    const out = replaceExact(
+      text,
+      "      const now = typeof rafNow === 'number' && rafNow > 0 ? rafNow : performance.now();",
+      [
+        "      const now = typeof rafNow === 'number' && rafNow > 0 ? rafNow : performance.now();",
+        '      // Local modification (GPL-3.0): defer rim getComputedStyle/getBoundingClientRect during conversation-switch window',
+        '      const swUntil = Number(G.__agPrismSwitchUntil || 0);',
+        '      if (swUntil > now) {',
+        '        if (isFn(G.setTimeout)) { if (!gapT) gapT = setTimeout(() => { gapT = 0; if (!isDestroyed() && canDraw()) schedRaf(); }, mx(16, Math.min(240, Math.ceil(swUntil - now)))); }',
+        '        else schedRaf();',
+        '        return;',
+        '      }',
+      ].join('\n'),
+      'prism-rim-canvas switch defer'
+    );
+    if (dryRun) console.log('[dry-run] Would patch prism-rim-canvas.js');
+    else { writeWithEol(rimCanvasPath, out, eol); extraSwitchChanged = true; console.log('[patch] Patched prism-rim-canvas.js.'); }
+  }
+}
+if (existsSync(convAuraPath)) {
+  const { text, eol } = readNormalized(convAuraPath);
+  if (text.includes('__agPrismSwitchUntil')) {
+    console.log('[patch] conv-aura.js already patched.');
+  } else {
+    const out = replaceExact(
+      text,
+      [
+        '    const syncVis = wantSyncVis(syncOpt), now = readNowMs();',
+        '    const cur = cache.get(scope);',
+        '    if (cur && cur.ep === cacheEpoch && cur.at >= 0 && M.abs(now - cur.at) < 200 && (!syncVis || cur.sync)) return cur.val;',
+      ].join('\n'),
+      [
+        '    const syncVis = wantSyncVis(syncOpt), now = readNowMs();',
+        '    const inSwitch = Number(G.__agPrismSwitchUntil || 0) > now;',
+        '    const cur = cache.get(scope);',
+        '    if (cur && (cur.ep === cacheEpoch || inSwitch) && cur.at >= 0 && M.abs(now - cur.at) < (inSwitch ? 280 : 200) && (!syncVis || cur.sync)) return cur.val;',
+      ].join('\n'),
+      'conv-aura switch cache'
+    );
+    if (dryRun) console.log('[dry-run] Would patch conv-aura.js');
+    else { writeWithEol(convAuraPath, out, eol); extraSwitchChanged = true; console.log('[patch] Patched conv-aura.js.'); }
+  }
+}
+if (existsSync(sliderCoexistPath)) {
+  const { text, eol } = readNormalized(sliderCoexistPath);
+  if (text.includes('__agPrismSwitchUntil')) {
+    console.log('[patch] slider-coexist.js already patched.');
+  } else {
+    const out = replaceExact(
+      text,
+      [
+        '        const open = isMenu(doc), closed = wasOpen && !open;',
+        '        if (!closed && !touchesModel(recs, new Map())) { stats.skippedIrrelevant += 1; return; }',
+      ].join('\n'),
+      [
+        '        const open = isMenu(doc), closed = wasOpen && !open;',
+        '        const swUntil = Number(doc?.defaultView?.__agPrismSwitchUntil || 0);',
+        '        if (!open && !closed && swUntil > 0 && (doc?.defaultView?.performance?.now?.() || 0) < swUntil) { stats.skippedIrrelevant += 1; return; }',
+        '        if (!closed && !touchesModel(recs, new Map())) { stats.skippedIrrelevant += 1; return; }',
+      ].join('\n'),
+      'slider-coexist switch guard'
+    );
+    if (dryRun) console.log('[dry-run] Would patch slider-coexist.js');
+    else { writeWithEol(sliderCoexistPath, out, eol); extraSwitchChanged = true; console.log('[patch] Patched slider-coexist.js.'); }
+  }
+}
+if (existsSync(hostI18nPath)) {
+  const { text, eol } = readNormalized(hostI18nPath);
+  if (text.includes('__agPrismSwitchUntil')) {
+    console.log('[patch] host-i18n-runtime.js already patched.');
+  } else {
+    const out = replaceExact(
+      text,
+      'var onDomMutations = function (mutations) {\n if (!observing || !state.active || state.destroyed) return;',
+      "var onDomMutations = function (mutations) {\n if (!observing || !state.active || state.destroyed) return;\n if (win && Number(win.__agPrismSwitchUntil || 0) > (win.performance && typeof win.performance.now === 'function' ? win.performance.now() : 0)) return;",
+      'host-i18n switch guard'
+    );
+    if (dryRun) console.log('[dry-run] Would patch host-i18n-runtime.js');
+    else { writeWithEol(hostI18nPath, out, eol); extraSwitchChanged = true; console.log('[patch] Patched host-i18n-runtime.js.'); }
+  }
+}
+if (existsSync(teardownPath)) {
+  const { text, eol } = readNormalized(teardownPath);
+  if (text.includes('__agPrismRestoreFocusHas')) {
+    console.log('[patch] teardown.cjs already patched.');
+  } else {
+    const out = replaceExact(
+      text,
+      "  document.querySelectorAll('style[data-ag-turbo-dedup]').forEach((s) => {",
+      "  try { window.__agPrismRestoreFocusHas?.(); delete window.__agPrismRestoreFocusHas; } catch (e) {}\n  document.querySelectorAll('style[data-ag-turbo-dedup]').forEach((s) => {",
+      'teardown restore focus-has'
+    );
+    if (dryRun) console.log('[dry-run] Would patch teardown.cjs');
+    else { writeWithEol(teardownPath, out, eol); extraSwitchChanged = true; console.log('[patch] Patched teardown.cjs.'); }
+  }
+}
+
 if (dryRun) process.exit(0);
 
 // 6. Validate syntax with `node --check`
-for (const file of [pickerPath, sliderPath, rippleCorePath, rippleHostPath, mascotRigPath, uiRuntimePath]) {
+for (const file of [pickerPath, sliderPath, rippleCorePath, rippleHostPath, mascotRigPath, uiRuntimePath, rimCanvasPath, convAuraPath, sliderCoexistPath, hostI18nPath, teardownPath].filter(existsSync)) {
   execFileSync(process.execPath, ['--check', file], { stdio: 'inherit' });
 }
 console.log('[patch] Syntax check passed for all patched obsidian-prism modules.');
 
 // 7. Refresh detached obsidian-prism daemon (never touches Antigravity.exe)
-if (!noRestart && (pickerChanged || sliderChanged || rippleCoreChanged || rippleHostChanged || mascotChanged || uiRuntimeChanged)) {
+if (!noRestart && (pickerChanged || sliderChanged || rippleCoreChanged || rippleHostChanged || mascotChanged || uiRuntimeChanged || extraSwitchChanged)) {
   const pidPath = join(prismDir, '.daemon.pid');
   const cacheFile = join(prismDir, '.bundle-cache.json');
   const cacheDir = join(prismDir, '.bundle-cache');
