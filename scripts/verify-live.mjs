@@ -88,6 +88,10 @@ try {
     const offscreenCvEnabled = customCssText.includes('.md-math-display') && customCssText.includes('content-visibility: auto');
     const sidebarGpuRimEnabled = customCssText.includes('agy-platinum-rim-breathe') && customCssText.includes('contain: strict');
     const prismTelOff = window.__agPrism?.getState?.()?.cfg?.telemetryModule === 'off';
+    const nativeNavEl = document.querySelector('[data-testid="conversation-view"] [data-testid="conversation-navigator"]');
+    const ptOutlineEl = document.querySelector('[data-agy-powertools-root="outline"]');
+    const nativeNavVisible = Boolean(nativeNavEl && getComputedStyle(nativeNavEl).visibility !== 'hidden' && getComputedStyle(nativeNavEl).display !== 'none');
+    const outlineOverlap = Boolean(nativeNavVisible && ptOutlineEl);
     const runningHighlightedAll = runningSidebar.length === 0
       ? null
       : runningSidebar.every((el) => {
@@ -136,6 +140,7 @@ try {
       offscreenCvEnabled,
       sidebarGpuRimEnabled,
       prismTelOff,
+      outlineOverlap,
     };
   })()`);
 
@@ -158,6 +163,7 @@ try {
   if (!report.offscreenCvEnabled) failures.push('Offscreen markdown/KaTeX content-visibility optimization missing from custom.css');
   if (!report.sidebarGpuRimEnabled) failures.push('GPU-composited sidebar breathing rim missing from custom.css');
   if (!report.prismTelOff) failures.push('Expected obsidian-prism telemetryModule=off to prevent daemon CDP polling');
+  if (report.outlineOverlap) failures.push('Native conversation-navigator and Powertools outline are both mounted and overlapping');
 
   if (failures.length > 0) {
     console.error('[verify] FAILED:\n - ' + failures.join('\n - '));

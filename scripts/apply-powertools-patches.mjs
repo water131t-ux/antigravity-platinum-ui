@@ -392,7 +392,18 @@ let uiChanged = false;
   // 2c. Fast conversation switching in native-ui.js (remove :has() on conversation-view, async onResolved, zero-reflow checks & overview cache)
   const fastSwitchUiMarker = 'let lastResolvedOvPanel = null, lastResolvedOvHost = null';
   if (out.includes(fastSwitchUiMarker)) {
-    console.log('[pt-patch] lib/native-ui.js fast-switch patches already applied.');
+    // Self-heal earlier fast-switch installs that short-circuited `.invisible` before getComputedStyle()
+    const buggyInvisibleLine = "      if (!inlineVis && (el.classList?.contains?.('invisible') || (clsStr && /(?:^|\\s)invisible(?:\\s|$)/.test(clsStr)))) return true;\n";
+    if (out.includes(buggyInvisibleLine)) {
+      out = out.replace(buggyInvisibleLine, '').replace(
+        "      if (visibility === 'hidden' || visibility === 'collapse' || display === 'none') return true;\n",
+        "      if (visibility === 'hidden' || visibility === 'collapse' || display === 'none') return true;\n      if (!visibility && (el.classList?.contains?.('invisible') || (clsStr && /(?:^|\\s)invisible(?:\\s|$)/.test(clsStr)))) return true;\n"
+      );
+      dirty = true;
+      console.log('[pt-patch] Healed lib/native-ui.js isElementVisuallyHidden .invisible check.');
+    } else {
+      console.log('[pt-patch] lib/native-ui.js fast-switch patches already applied.');
+    }
   } else {
     const oldHasRule = '      html[data-agy-keep-outline] :is([data-testid="overview-panel-host"],[data-testid="conversation-view"]):has([data-testid="conversation-navigator"].invisible){--conversation-nav-reserve:2rem}';
     if (out.includes(oldHasRule)) {
@@ -444,7 +455,6 @@ let uiChanged = false;
           "      if (inlineVis === 'hidden' || inlineVis === 'collapse' || inlineDisp === 'none') return true;",
           "      if (inlineOp !== undefined && inlineOp !== null && String(inlineOp).trim() !== '' && Number(inlineOp) === 0) return true;",
           "      const clsStr = typeof el.className === 'string' ? el.className : '';",
-          "      if (!inlineVis && (el.classList?.contains?.('invisible') || (clsStr && /(?:^|\\s)invisible(?:\\s|$)/.test(clsStr)))) return true;",
           "      if (!inlineDisp && (el.classList?.contains?.('hidden') || (clsStr && /(?:^|\\s)hidden(?:\\s|$)/.test(clsStr)))) return true;",
           '      let style = null;',
           '      try {',
@@ -454,6 +464,7 @@ let uiChanged = false;
           '      const display = style?.display || inlineDisp;',
           "      const rawOpacity = (style?.opacity !== undefined && style.opacity !== '') ? style.opacity : inlineOp;",
           "      if (visibility === 'hidden' || visibility === 'collapse' || display === 'none') return true;",
+          "      if (!visibility && (el.classList?.contains?.('invisible') || (clsStr && /(?:^|\\s)invisible(?:\\s|$)/.test(clsStr)))) return true;",
           "      if (rawOpacity !== undefined && rawOpacity !== null && String(rawOpacity).trim() !== '' && Number(rawOpacity) === 0) return true;",
           "      if (display !== 'contents' && typeof el.getBoundingClientRect === 'function') {",
           '        try {',
