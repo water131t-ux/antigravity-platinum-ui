@@ -8,7 +8,7 @@
   "performanceMode": "balanced",
   "ignoreReducedMotion": true,
   "targetFps": "120",
-  "telemetryModule": "auto",
+  "telemetryModule": "off",
   "telemetryQuotaMode": "both",
   "effortSliderModule": "on",
   "effortMemory": "on",

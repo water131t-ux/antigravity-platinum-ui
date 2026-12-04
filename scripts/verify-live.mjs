@@ -84,6 +84,10 @@ try {
       } catch {}
       return false;
     }).length;
+    const customCssText = document.getElementById('agy-powertools-custom-css')?.textContent || '';
+    const offscreenCvEnabled = customCssText.includes('.md-math-display') && customCssText.includes('content-visibility: auto');
+    const sidebarGpuRimEnabled = customCssText.includes('agy-platinum-rim-breathe') && customCssText.includes('contain: strict');
+    const prismTelOff = window.__agPrism?.getState?.()?.cfg?.telemetryModule === 'off';
     const runningHighlightedAll = runningSidebar.length === 0
       ? null
       : runningSidebar.every((el) => {
@@ -129,6 +133,9 @@ try {
       winterHatsCount: winterHatsMounted,
       runningSidebarCount: runningSidebar.length,
       runningHighlightedAll,
+      offscreenCvEnabled,
+      sidebarGpuRimEnabled,
+      prismTelOff,
     };
   })()`);
 
@@ -148,6 +155,9 @@ try {
   if (!report.rightCharmVisible) failures.push('Right-side pixel habitat charm (.ag-v2-habitat-prop) is missing or hidden');
   if (report.winterHatsCount < 3) failures.push(`Expected >= 3 mascots wearing pixel Santa hats, got ${report.winterHatsCount}`);
   if (report.runningHighlightedAll === false) failures.push('One or more running sidebar items are not continuously highlighted');
+  if (!report.offscreenCvEnabled) failures.push('Offscreen markdown/KaTeX content-visibility optimization missing from custom.css');
+  if (!report.sidebarGpuRimEnabled) failures.push('GPU-composited sidebar breathing rim missing from custom.css');
+  if (!report.prismTelOff) failures.push('Expected obsidian-prism telemetryModule=off to prevent daemon CDP polling');
 
   if (failures.length > 0) {
     console.error('[verify] FAILED:\n - ' + failures.join('\n - '));

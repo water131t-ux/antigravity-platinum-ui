@@ -14,7 +14,7 @@
 | **不透明高反差正文块** | 引用块（`blockquote`）、代码块、表格和提示卡全部实体化防透字，底层字符波纹不再干扰阅读 |
 | **蓝银遥测与上下文适配** | 保留左侧 `Powertools` + `进行中` 分组、右侧 3D 粒子球任务进度与 `当前额度`；底栏去除冗余配额环，将 `tok/s` 速率、上下文环及上下文弹窗统一为通透宝石蓝 + 铂银色阶 |
 | **四宠同台像素挂件 + 常驻纯白积雪** | 输入框顶部常驻纯白波浪积雪与轻量纯白飘雪（取代原生淡蓝临时彩蛋）；**Claude 蟹 + Gemini 猫 + GPT 银龙 + DeepSeek 蓝鲸** 四只像素挂件全部戴上贴合头顶的原生 `PX=3` 像素圣诞帽与耳尖/肩头积雪（叠罗汉自动防穿模），右侧像素小挂件（`.ag-v2-habitat-prop`）完整保留稳坐雪上 |
-| **交互与性能补丁** | 修复模型选择框 420ms 点击延迟（点击即开，点击 `10Ne` 键帽仍直开周期表）；推理等级滑条改为 GPU `clip-path` 零重排渲染并升级为亮白银星云渐变；修复快速点击背景字符波纹卡顿（移除全屏 Canvas `filter`、LUT 加速波速注入、限制波源并发、消除 GPU 模式下 CPU 噪声毛刺并解锁 `medium` 模式 60 FPS）；修复 Antigravity 2.37+ 左上角「插件」横向包装容器导致 `Powertools` 与 `进行中` 横向错位裁切的问题 |
+| **交互与性能补丁** | 修复模型选择框 420ms 点击延迟（点击即开，点击 `10Ne` 键帽仍直开周期表）；推理等级滑条改为 GPU `clip-path` 零重排渲染并升级为亮白银星云渐变；修复快速点击背景字符波纹卡顿（移除全屏 Canvas `filter`、LUT 加速波速注入、限制波源并发、消除 GPU 模式下 CPU 噪声毛刺并解锁 `medium` 模式 60 FPS）；修复 Antigravity 2.37+ 左上角「插件」横向包装容器导致 `Powertools` 与 `进行中` 横向错位裁切的问题；**会话秒切性能深度优化**（屏幕外 Markdown/KaTeX 块级 `content-visibility: auto`、`agy-sb` 侧栏呼吸边纯 GPU 合成层化、关闭 Prism 冗余 `telemetryModule` 消除 2.5s 后台全量轮询、彻底清零 `findNativeSpinners` / `resolveOverviewHost` / `isNativeScroll` / `turnMeta` / `ui-runtime` 切页同步强制回流与 `conversation-view` `:has()` 追踪） |
 | **舒适中文排版** | 自动下载安装 **HarmonyOS Sans SC** 四字重（Light / Regular / Medium / Bold）到当前用户字体目录（免管理员权限），搭配 Consolas 等宽代码字体 |
 
 ## 快速安装

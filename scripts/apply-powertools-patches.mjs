@@ -29,8 +29,9 @@ const runtimeDir = join(homedir(), '.gemini', 'antigravity', 'plugin_data', 'agy
 
 const parserPath = join(ptDir, 'lib', 'session-parser.mjs');
 const uiPath = join(ptDir, 'lib', 'native-ui.js');
+const sidebarMonitorPath = join(ptDir, 'lib', 'native-sidebar-monitor.js');
 
-if (!existsSync(parserPath) || !existsSync(uiPath)) {
+if (!existsSync(parserPath) || !existsSync(uiPath) || !existsSync(sidebarMonitorPath)) {
   console.error(`[pt-patch] agy-powertools not found under ${ptDir}`);
   process.exit(1);
 }
@@ -331,9 +332,15 @@ let uiChanged = false;
 
     const replacementMount = [
       '          if (options.turnMeta && actionRow && !turn.isCompactionTurn) {',
-      '            const parentCs = typeof getComputedStyle === \'function\' && actionRow.parentElement ? getComputedStyle(actionRow.parentElement) : null;',
-      '            const parentFlex = Boolean(parentCs && String(parentCs.display || \'\').includes(\'flex\') && (parentCs.flexWrap === \'wrap\' || parentCs.flexDirection === \'column\' || actionRow.nextElementSibling));',
-      '            const metaParent = parentFlex ? actionRow.parentElement : actionRow;',
+      '            const pEl = actionRow.parentElement;',
+      '            const pCls = typeof pEl?.className === \'string\' ? pEl.className : \'\';',
+      '            let parentFlex = Boolean(pEl && (/(?:^|\\s)(?:inline-)?flex(?:\\s|$)/.test(pCls) || String(pEl.style?.display || \'\').includes(\'flex\'))',
+      '              && (/(?:^|\\s)flex-(?:wrap|col)(?:\\s|$)/.test(pCls) || actionRow.nextElementSibling));',
+      '            if (!parentFlex && pEl && !pCls && typeof getComputedStyle === \'function\') {',
+      '              const parentCs = getComputedStyle(pEl);',
+      '              parentFlex = Boolean(parentCs && String(parentCs.display || \'\').includes(\'flex\') && (parentCs.flexWrap === \'wrap\' || parentCs.flexDirection === \'column\' || actionRow.nextElementSibling));',
+      '            }',
+      '            const metaParent = parentFlex ? pEl : actionRow;',
       '            metaKey = footerKey;',
       '            const metaSig = `${turnValueSig(turn)}|${data.contextWindow?.maxTokens || \'\'}|${data.contextWindow?.reportedMaxTokens || \'\'}|${options.language}|${options.tokenUnit || \'compact\'}|${activeCurrencyCode()}|${activeFxRateFor()}`;',
       '            renderRoot(metaKey, metaParent, null, response, h(ResponseTurnMeta, { turn, contextWindow: data.contextWindow }), \'turn-meta\', metaSig);',
@@ -382,6 +389,285 @@ let uiChanged = false;
     dirty = true;
   }
 
+  // 2c. Fast conversation switching in native-ui.js (remove :has() on conversation-view, async onResolved, zero-reflow checks & overview cache)
+  const fastSwitchUiMarker = 'let lastResolvedOvPanel = null, lastResolvedOvHost = null';
+  if (out.includes(fastSwitchUiMarker)) {
+    console.log('[pt-patch] lib/native-ui.js fast-switch patches already applied.');
+  } else {
+    const oldHasRule = '      html[data-agy-keep-outline] :is([data-testid="overview-panel-host"],[data-testid="conversation-view"]):has([data-testid="conversation-navigator"].invisible){--conversation-nav-reserve:2rem}';
+    if (out.includes(oldHasRule)) {
+      out = out.replace(
+        oldHasRule,
+        [
+          '      html[data-agy-keep-outline] [data-testid="overview-panel-host"][data-agy-nav-hidden="1"],',
+          '      html[data-agy-keep-outline] [data-testid="conversation-view"][data-agy-nav-hidden="1"]{--conversation-nav-reserve:2rem}',
+        ].join('\n')
+      );
+    }
+
+    const oldVis = [
+      '    const isElementVisuallyHidden = el => {',
+      '      if (!el || el.isConnected === false) return true;',
+      "      if (el.hidden === true || el.hasAttribute?.('hidden') === true) return true;",
+      '      let style = null;',
+      '      try {',
+      "        style = typeof getComputedStyle === 'function' ? getComputedStyle(el) : null;",
+      '      } catch {}',
+      "      const visibility = style?.visibility || el.style?.visibility || '';",
+      "      const display = style?.display || el.style?.display || '';",
+      "      const rawOpacity = (style?.opacity !== undefined && style.opacity !== '') ? style.opacity : el.style?.opacity;",
+      "      if (visibility === 'hidden' || visibility === 'collapse' || display === 'none') return true;",
+      "      if (!visibility && (el.classList?.contains?.('invisible') || (typeof el.className === 'string' && /(?:^|\\s)invisible(?:\\s|$)/.test(el.className)))) return true;",
+      "      if (!display && (el.classList?.contains?.('hidden') || (typeof el.className === 'string' && /(?:^|\\s)hidden(?:\\s|$)/.test(el.className)))) return true;",
+      "      if (rawOpacity !== undefined && rawOpacity !== null && String(rawOpacity).trim() !== '' && Number(rawOpacity) === 0) return true;",
+      "      if (display !== 'contents' && typeof el.getBoundingClientRect === 'function') {",
+      '        try {',
+      '          const rect = el.getBoundingClientRect();',
+      '          if (rect && Number.isFinite(rect.width) && Number.isFinite(rect.height) && (rect.width === 0 || rect.height === 0)) {',
+      '            return true;',
+      '          }',
+      '        } catch {}',
+      '      }',
+      '      return false;',
+      '    };',
+    ].join('\n');
+    if (out.includes(oldVis)) {
+      out = out.replace(
+        oldVis,
+        [
+          '    const isElementVisuallyHidden = el => {',
+          '      if (!el || el.isConnected === false) return true;',
+          "      if (el.hidden === true || el.hasAttribute?.('hidden') === true) return true;",
+          "      const inlineVis = el.style?.visibility || '';",
+          "      const inlineDisp = el.style?.display || '';",
+          '      const inlineOp = el.style?.opacity;',
+          "      if (inlineVis === 'hidden' || inlineVis === 'collapse' || inlineDisp === 'none') return true;",
+          "      if (inlineOp !== undefined && inlineOp !== null && String(inlineOp).trim() !== '' && Number(inlineOp) === 0) return true;",
+          "      const clsStr = typeof el.className === 'string' ? el.className : '';",
+          "      if (!inlineVis && (el.classList?.contains?.('invisible') || (clsStr && /(?:^|\\s)invisible(?:\\s|$)/.test(clsStr)))) return true;",
+          "      if (!inlineDisp && (el.classList?.contains?.('hidden') || (clsStr && /(?:^|\\s)hidden(?:\\s|$)/.test(clsStr)))) return true;",
+          '      let style = null;',
+          '      try {',
+          "        style = typeof getComputedStyle === 'function' ? getComputedStyle(el) : null;",
+          '      } catch {}',
+          '      const visibility = style?.visibility || inlineVis;',
+          '      const display = style?.display || inlineDisp;',
+          "      const rawOpacity = (style?.opacity !== undefined && style.opacity !== '') ? style.opacity : inlineOp;",
+          "      if (visibility === 'hidden' || visibility === 'collapse' || display === 'none') return true;",
+          "      if (rawOpacity !== undefined && rawOpacity !== null && String(rawOpacity).trim() !== '' && Number(rawOpacity) === 0) return true;",
+          "      if (display !== 'contents' && typeof el.getBoundingClientRect === 'function') {",
+          '        try {',
+          '          const rect = el.getBoundingClientRect();',
+          '          if (rect && Number.isFinite(rect.width) && Number.isFinite(rect.height) && (rect.width === 0 || rect.height === 0)) {',
+          '            return true;',
+          '          }',
+          '        } catch {}',
+          '      }',
+          '      return false;',
+          '    };',
+        ].join('\n')
+      );
+    }
+
+    const oldResolved = [
+      "    const stopResolvedNavigation=adapter.router?.()?.subscribe?.('onResolved',()=>{",
+      '      const id=currentId();',
+      '      if(id&&stateCache.has(id)){state=stateCache.get(id);lastId=id;}',
+      '      mount();',
+      '      void refresh();',
+      '    });',
+    ].join('\n');
+    if (out.includes(oldResolved)) {
+      out = out.replace(oldResolved, oldResolved.replace('      mount();', '      scheduleMount(0);'));
+    }
+
+    const oldOvHead = [
+      '    function resolveOverviewHost(panel) {',
+      '      const marks = [];',
+      '      const mark = (node, attr) => marks.push([node, `data-agy-ov-${attr}`]);',
+      '      const customize = \'[data-testid="overview-panel-customize-trigger"]\';',
+      '      const row = \'[data-testid^="overview-panel-row-"], [data-testid="subagent-group-collapsible"]\';',
+      '      const handle = \'[role="separator"], [data-testid*="sash"], [data-testid*="resize-handle"], [data-testid*="drag-handle"]\';',
+      '      const trigger = panel?.querySelector?.(customize);',
+      '      const rows = [...(panel?.querySelectorAll?.(row) || [])];',
+      "      const computed = el => typeof getComputedStyle === 'function' ? getComputedStyle(el) : null;",
+      '      let contentHost = panel;',
+      '      let floating = null;',
+      '      if (panel) {',
+      '        // Use native overflow intent, not current scrollHeight, so a short list uses the same host.',
+      '        const isNativeScroll = node => !(trigger && node.contains?.(trigger)) && !node.querySelector?.(handle)',
+      "          && (/^(auto|scroll|overlay)$/.test(computed(node)?.overflowY || '')",
+      "            || /(?:^|\\s)overflow(?:-y)?-(?:auto|scroll)(?:\\s|$)/.test(node.className || ''));",
+      '        let toolbar = null;',
+      '        if (rows.length) {',
+      '          for (let node = rows[0].parentElement; node && node !== panel; node = node.parentElement) {',
+      '            if (rows.every(item => node.contains?.(item)) && isNativeScroll(node)) contentHost = node;',
+      '          }',
+      '        } else {',
+    ].join('\n');
+    if (out.includes(oldOvHead)) {
+      out = out.replace(
+        oldOvHead,
+        [
+          '    let lastResolvedOvPanel = null, lastResolvedOvHost = null, lastResolvedOvRowCount = -1, lastResolvedOvFloating = false;',
+          '    function resolveOverviewHost(panel) {',
+          '      const customize = \'[data-testid="overview-panel-customize-trigger"]\';',
+          '      const row = \'[data-testid^="overview-panel-row-"], [data-testid="subagent-group-collapsible"]\';',
+          '      const handle = \'[role="separator"], [data-testid*="sash"], [data-testid*="resize-handle"], [data-testid*="drag-handle"]\';',
+          '      if (panel && panel === lastResolvedOvPanel && panel.isConnected && lastResolvedOvHost?.isConnected) {',
+          '        const curRowCount = panel.querySelectorAll?.(row)?.length ?? 0;',
+          '        if (curRowCount === lastResolvedOvRowCount) {',
+          '          if (lastResolvedOvFloating) updateOverviewLimit();',
+          '          return { panel, contentHost: lastResolvedOvHost };',
+          '        }',
+          '      }',
+          '      const marks = [];',
+          '      const mark = (node, attr) => marks.push([node, `data-agy-ov-${attr}`]);',
+          '      const trigger = panel?.querySelector?.(customize);',
+          '      const rows = [...(panel?.querySelectorAll?.(row) || [])];',
+          "      const computed = el => typeof getComputedStyle === 'function' ? getComputedStyle(el) : null;",
+          '      let contentHost = panel;',
+          '      let floating = null;',
+          '      if (panel) {',
+          '        // Use native overflow intent, not current scrollHeight, so a short list uses the same host.',
+          '        // Pass 1 checks zero-reflow Tailwind overflow classes & inline styles before ever calling getComputedStyle().',
+          '        const hasScrollClassOrInline = node => !(trigger && node.contains?.(trigger)) && !node.querySelector?.(handle)',
+          "          && (/(?:^|\\s)overflow(?:-y)?-(?:auto|scroll)(?:\\s|$)/.test(node.className || '')",
+          "            || /^(auto|scroll|overlay)$/.test(node.style?.overflowY || ''));",
+          '        const isNativeScroll = node => hasScrollClassOrInline(node)',
+          '          || (!(trigger && node.contains?.(trigger)) && !node.querySelector?.(handle)',
+          "            && /^(auto|scroll|overlay)$/.test(computed(node)?.overflowY || ''));",
+          '        let toolbar = null;',
+          '        if (rows.length) {',
+          '          let foundByClass = false;',
+          '          for (let node = rows[0].parentElement; node && node !== panel; node = node.parentElement) {',
+          '            if (rows.every(item => node.contains?.(item)) && hasScrollClassOrInline(node)) { contentHost = node; foundByClass = true; }',
+          '          }',
+          '          if (!foundByClass) {',
+          '            for (let node = rows[0].parentElement; node && node !== panel; node = node.parentElement) {',
+          '              if (rows.every(item => node.contains?.(item)) && isNativeScroll(node)) contentHost = node;',
+          '            }',
+          '          }',
+          '        } else {',
+        ].join('\n')
+      );
+    }
+
+    const oldOvTail = [
+      '        for (let node = contentHost.parentElement; node && (panel.contains?.(node) ||',
+      '          (overlayHost || dockHost)?.contains?.(node)); node = node.parentElement) {',
+      '          const css = computed(node);',
+      "          if ((css?.display?.includes('flex') && css.flexDirection?.startsWith('column')) ||",
+      "              /(?:^|\\s)flex-col(?:\\s|$)/.test(node.className || '')) mark(node, 'flex');",
+      '        }',
+      '      }',
+      '      for (const [node, attr] of overviewLayoutMarks) {',
+      '        if (!marks.some(([next, name]) => next === node && name === attr)) node.removeAttribute?.(attr);',
+      '      }',
+      "      for (const [node, attr] of marks) if (!node.hasAttribute?.(attr)) node.setAttribute?.(attr, '');",
+      '      overviewLayoutMarks = marks;',
+      "      if (floatingOverview !== floating) floatingOverview?.style?.removeProperty?.('--pt-ov-top');",
+      '      floatingOverview = floating;',
+      '      updateOverviewLimit();',
+      '      return { panel, contentHost };',
+      '    }',
+    ].join('\n');
+    if (out.includes(oldOvTail)) {
+      out = out.replace(
+        oldOvTail,
+        [
+          '        for (let node = contentHost.parentElement; node && (panel.contains?.(node) ||',
+          '          (overlayHost || dockHost)?.contains?.(node)); node = node.parentElement) {',
+          "          const nCls = typeof node.className === 'string' ? node.className : '';",
+          "          if (/(?:^|\\s)flex-col(?:\\s|$)/.test(nCls)) { mark(node, 'flex'); continue; }",
+          '          if (nCls && !/(?:^|\\s)(?:inline-)?flex(?:\\s|$)/.test(nCls)) continue;',
+          '          if (/(?:^|\\s)flex-row(?:\\s|$)/.test(nCls)) continue;',
+          '          const css = computed(node);',
+          "          if (css?.display?.includes('flex') && css.flexDirection?.startsWith('column')) mark(node, 'flex');",
+          '        }',
+          '      }',
+          '      for (const [node, attr] of overviewLayoutMarks) {',
+          '        if (!marks.some(([next, name]) => next === node && name === attr)) node.removeAttribute?.(attr);',
+          '      }',
+          "      for (const [node, attr] of marks) if (!node.hasAttribute?.(attr)) node.setAttribute?.(attr, '');",
+          '      overviewLayoutMarks = marks;',
+          "      if (floatingOverview !== floating) floatingOverview?.style?.removeProperty?.('--pt-ov-top');",
+          '      floatingOverview = floating;',
+          '      lastResolvedOvPanel = panel || null;',
+          '      lastResolvedOvHost = contentHost || null;',
+          '      lastResolvedOvRowCount = panel ? rows.length : -1;',
+          '      lastResolvedOvFloating = Boolean(floating);',
+          '      if (floating) updateOverviewLimit();',
+          '      return { panel, contentHost };',
+          '    }',
+        ].join('\n')
+      );
+    }
+
+    out = out.replace(
+      "while (anchor.parentElement && getComputedStyle(anchor.parentElement).display !== 'flex') anchor = anchor.parentElement;",
+      "while (anchor.parentElement && !/(?:^|\\s)(?:inline-)?flex(?:\\s|$)/.test(anchor.parentElement.className || '') && getComputedStyle(anchor.parentElement).display !== 'flex') anchor = anchor.parentElement;"
+    );
+    out = out.replace(
+      "for (const card of document.querySelectorAll('.surface-composer-card')) {",
+      "for (const card of (typeof document.getElementsByClassName === 'function' ? [...document.getElementsByClassName('surface-composer-card')] : document.querySelectorAll('.surface-composer-card'))) {"
+    );
+
+    const oldNavVis = [
+      '      const view = document.querySelector(\'[data-testid="conversation-view"]\');',
+      '      const nativeOutline = view?.querySelector?.(\'[data-testid="conversation-navigator"]\') || null;',
+      '      syncOutlineAttrObserver(nativeOutline, view);',
+      '      const nativeOutlineVisible = Boolean(nativeOutline && !isElementVisuallyHidden(nativeOutline));',
+    ].join('\n');
+    if (out.includes(oldNavVis)) {
+      out = out.replace(
+        oldNavVis,
+        [
+          '      const view = document.querySelector(\'[data-testid="conversation-view"]\');',
+          '      const nativeOutline = view?.querySelector?.(\'[data-testid="conversation-navigator"]\') || null;',
+          '      syncOutlineAttrObserver(nativeOutline, view);',
+          "      const navHasInvisible = Boolean(nativeOutline && (nativeOutline.classList?.contains?.('invisible') || (typeof nativeOutline.className === 'string' && /(?:^|\\s)invisible(?:\\s|$)/.test(nativeOutline.className))));",
+          '      if (view) {',
+          "        if (navHasInvisible) { if (view.getAttribute?.('data-agy-nav-hidden') !== '1') view.setAttribute?.('data-agy-nav-hidden', '1'); }",
+          "        else if (view.hasAttribute?.('data-agy-nav-hidden')) view.removeAttribute?.('data-agy-nav-hidden');",
+          '        const ovHost = view.closest?.(\'[data-testid="overview-panel-host"]\') || document.querySelector(\'[data-testid="overview-panel-host"]\');',
+          '        if (ovHost) {',
+          "          if (navHasInvisible) { if (ovHost.getAttribute?.('data-agy-nav-hidden') !== '1') ovHost.setAttribute?.('data-agy-nav-hidden', '1'); }",
+          "          else if (ovHost.hasAttribute?.('data-agy-nav-hidden')) ovHost.removeAttribute?.('data-agy-nav-hidden');",
+          '        }',
+          '      }',
+          '      const nativeOutlineVisible = Boolean(nativeOutline && !isElementVisuallyHidden(nativeOutline));',
+        ].join('\n')
+      );
+    }
+
+    const oldTurnMetaGcs = [
+      '          if (options.turnMeta && actionRow && !turn.isCompactionTurn) {',
+      "            const parentCs = typeof getComputedStyle === 'function' && actionRow.parentElement ? getComputedStyle(actionRow.parentElement) : null;",
+      "            const parentFlex = Boolean(parentCs && String(parentCs.display || '').includes('flex') && (parentCs.flexWrap === 'wrap' || parentCs.flexDirection === 'column' || actionRow.nextElementSibling));",
+      '            const metaParent = parentFlex ? actionRow.parentElement : actionRow;',
+    ].join('\n');
+    if (out.includes(oldTurnMetaGcs)) {
+      out = out.replace(
+        oldTurnMetaGcs,
+        [
+          '          if (options.turnMeta && actionRow && !turn.isCompactionTurn) {',
+          '            const pEl = actionRow.parentElement;',
+          "            const pCls = typeof pEl?.className === 'string' ? pEl.className : '';",
+          "            let parentFlex = Boolean(pEl && (/(?:^|\\s)(?:inline-)?flex(?:\\s|$)/.test(pCls) || String(pEl.style?.display || '').includes('flex'))",
+          '              && (/(?:^|\\s)flex-(?:wrap|col)(?:\\s|$)/.test(pCls) || actionRow.nextElementSibling));',
+          "            if (!parentFlex && pEl && !pCls && typeof getComputedStyle === 'function') {",
+          '              const parentCs = getComputedStyle(pEl);',
+          "              parentFlex = Boolean(parentCs && String(parentCs.display || '').includes('flex') && (parentCs.flexWrap === 'wrap' || parentCs.flexDirection === 'column' || actionRow.nextElementSibling));",
+          '            }',
+          '            const metaParent = parentFlex ? pEl : actionRow;',
+        ].join('\n')
+      );
+    }
+
+    dirty = true;
+  }
+
   if (dirty) {
     if (dryRun) {
       console.log('[dry-run] Would patch lib/native-ui.js');
@@ -393,16 +679,214 @@ let uiChanged = false;
   }
 }
 
+// 2d. Patch lib/native-sidebar-monitor.js (zero-reflow spinner detection + O(1) sidebar row lookup)
+let sidebarChanged = false;
+{
+  const { text, eol } = readNormalized(sidebarMonitorPath);
+  const marker = 'function isSmallSpinnerFootprint(el)';
+  if (text.includes(marker)) {
+    console.log('[pt-patch] lib/native-sidebar-monitor.js already patched.');
+  } else {
+    let out = text;
+    const oldFindSpinners = [
+      '  function findNativeSpinners(row) {',
+      "    if (!row || typeof row.querySelectorAll !== 'function') return [];",
+      "    const candidates = [...row.querySelectorAll('*')];",
+      '    const matches = [];',
+      '    const hasRelatedMatch = el => matches.some(m => m === el || m.contains?.(el) || el.contains?.(m));',
+      '    for (let i = candidates.length - 1; i >= 0; i--) {',
+      '      const el = candidates[i];',
+      '      if (!el || el === row) continue;',
+      "      if (el.closest?.('[data-agy-powertools-root]')) continue;",
+      '      const nearestRowContainer = el.closest?.(\'.agy-sidebar-row,[data-testid="subagent-node"]\');',
+      '      if (nearestRowContainer && nearestRowContainer !== row) continue;',
+      '      if (isInteractiveEl(el, row)) continue;',
+      '      if (hasRelatedMatch(el)) continue;',
+      "      const tag = String(el.tagName || '').toUpperCase();",
+      "      if (tag === 'A' || tag === 'PATH' || tag === 'CIRCLE' || tag === 'RECT' || tag === 'G' || tag === 'DEFS') continue;",
+      "      if (el.querySelector?.('button,[role=\"button\"],a[href]')) continue;",
+      "      const text = String(el.textContent || '').trim();",
+      '      if (text) continue;',
+      '',
+      '      // Case 1: SVG with 4+ dot primitives (2x2 dot spinner)',
+      "      if (tag === 'SVG') {",
+      "        const dots = el.querySelectorAll?.('circle,rect,ellipse') || [];",
+      '        if (dots.length >= 4) {',
+      '          const rect = el.getBoundingClientRect?.();',
+      '          if (!rect || (rect.width <= 32 && rect.height <= 32)) {',
+      '            matches.push(el);',
+      '            continue;',
+      '          }',
+      '        }',
+      '      } else {',
+      '        // Case 2: 2x2 HTML dot grid container (4 empty dot children, small footprint)',
+      '        const kids = el.children ? [...el.children] : [];',
+      "        if (kids.length === 4 && kids.every(k => !String(k.textContent || '').trim() && !isInteractiveEl(k, row))) {",
+      '          const rect = el.getBoundingClientRect?.();',
+      '          if (!rect || (rect.width <= 32 && rect.height <= 32)) {',
+      '            matches.push(el);',
+      '            continue;',
+      '          }',
+      '        }',
+      '      }',
+      '',
+      '      // Case 3: Explicit spinner/running/loading testid or aria-label with empty text',
+      "      const cls = typeof el.className === 'string'",
+      '        ? el.className',
+      "        : String(el.className?.baseVal || el.getAttribute?.('class') || '');",
+      "      const marker = `${el.getAttribute?.('data-testid') || ''} ${el.getAttribute?.('aria-label') || ''} ${cls}`;",
+      '      if (/(?:dot[-_ ]?spinner|loading[-_ ]?dots|running[-_ ]?indicator|status[-_ ]?spinner|four[-_ ]?dots)/i.test(marker)) {',
+      '        const rect = el.getBoundingClientRect?.();',
+      '        if (!rect || (rect.width <= 32 && rect.height <= 32)) {',
+      '          matches.push(el);',
+      '        }',
+      '      }',
+      '    }',
+      '    return matches;',
+      '  }',
+    ].join('\n');
+    out = replaceExact(
+      out,
+      oldFindSpinners,
+      [
+        '  function isSmallSpinnerFootprint(el) {',
+        '    if (!el) return true;',
+        "    const sw = parseFloat(el.style?.width || el.getAttribute?.('width') || '');",
+        "    const sh = parseFloat(el.style?.height || el.getAttribute?.('height') || '');",
+        '    if (Number.isFinite(sw) && Number.isFinite(sh)) return sw <= 32 && sh <= 32;',
+        "    const cls = typeof el.className === 'string'",
+        '      ? el.className',
+        "      : String(el.className?.baseVal || el.getAttribute?.('class') || '');",
+        '    if (/(?:^|\\s)(?:size|w)-[1-7](?:\\.5)?(?:\\s|$)/.test(cls)) return true;',
+        '    const rect = el.getBoundingClientRect?.();',
+        '    return !rect || (rect.width <= 32 && rect.height <= 32);',
+        '  }',
+        '',
+        '  function findNativeSpinners(row) {',
+        "    if (!row || typeof row.querySelectorAll !== 'function') return [];",
+        '    const fastHits = row.querySelectorAll(\'[data-testid="status-loading-spinner"], [data-agy-sb-native-spinner="true"]\');',
+        '    if (fastHits && fastHits.length) {',
+        '      const fastMatches = [];',
+        '      for (const el of fastHits) {',
+        "        if (!el || el === row || el.closest?.('[data-agy-powertools-root]')) continue;",
+        '        const nearestRow = el.closest?.(\'.agy-sidebar-row,[data-testid="subagent-node"]\');',
+        '        if (nearestRow && nearestRow !== row) continue;',
+        '        if (isInteractiveEl(el, row)) continue;',
+        '        fastMatches.push(el);',
+        '      }',
+        '      if (fastMatches.length) return fastMatches;',
+        '    }',
+        "    const candidates = [...row.querySelectorAll('*')];",
+        '    const matches = [];',
+        '    const hasRelatedMatch = el => matches.some(m => m === el || m.contains?.(el) || el.contains?.(m));',
+        '    for (let i = candidates.length - 1; i >= 0; i--) {',
+        '      const el = candidates[i];',
+        '      if (!el || el === row) continue;',
+        "      if (el.closest?.('[data-agy-powertools-root]')) continue;",
+        '      const nearestRowContainer = el.closest?.(\'.agy-sidebar-row,[data-testid="subagent-node"]\');',
+        '      if (nearestRowContainer && nearestRowContainer !== row) continue;',
+        '      if (isInteractiveEl(el, row)) continue;',
+        '      if (hasRelatedMatch(el)) continue;',
+        "      const tag = String(el.tagName || '').toUpperCase();",
+        "      if (tag === 'A' || tag === 'PATH' || tag === 'CIRCLE' || tag === 'RECT' || tag === 'G' || tag === 'DEFS') continue;",
+        "      if (el.querySelector?.('button,[role=\"button\"],a[href]')) continue;",
+        "      const text = String(el.textContent || '').trim();",
+        '      if (text) continue;',
+        "      if (tag === 'SVG') {",
+        "        const dots = el.querySelectorAll?.('circle,rect,ellipse') || [];",
+        '        if (dots.length >= 4 && isSmallSpinnerFootprint(el)) { matches.push(el); continue; }',
+        '      } else {',
+        '        const kids = el.children ? [...el.children] : [];',
+        "        if (kids.length === 4 && kids.every(k => !String(k.textContent || '').trim() && !isInteractiveEl(k, row)) && isSmallSpinnerFootprint(el)) { matches.push(el); continue; }",
+        '      }',
+        "      const cls = typeof el.className === 'string' ? el.className : String(el.className?.baseVal || el.getAttribute?.('class') || '');",
+        "      const marker = `${el.getAttribute?.('data-testid') || ''} ${el.getAttribute?.('aria-label') || ''} ${cls}`;",
+        '      if (/(?:dot[-_ ]?spinner|loading[-_ ]?dots|running[-_ ]?indicator|status[-_ ]?spinner|four[-_ ]?dots)/i.test(marker) && isSmallSpinnerFootprint(el)) matches.push(el);',
+        '    }',
+        '    return matches;',
+        '  }',
+      ].join('\n'),
+      'sidebar-monitor findNativeSpinners zero-reflow'
+    );
+
+    out = replaceExact(
+      out,
+      [
+        '    function applyRowDecoration(row, status, hideSpinner) {',
+        '      if (!row) return;',
+        '      if (row.dataset) {',
+        "        row.dataset.agySbRunning = 'true';",
+        "        row.dataset.agySbState = status || 'running';",
+        '      }',
+        "      row.setAttribute?.('data-agy-sb-running', 'true');",
+        "      row.setAttribute?.('data-agy-sb-state', status || 'running');",
+      ].join('\n'),
+      [
+        '    function applyRowDecoration(row, status, hideSpinner) {',
+        '      if (!row) return;',
+        "      const nextState = status || 'running';",
+        "      if (row.getAttribute?.('data-agy-sb-running') !== 'true') {",
+        "        if (row.dataset) row.dataset.agySbRunning = 'true';",
+        "        row.setAttribute?.('data-agy-sb-running', 'true');",
+        '      }',
+        "      if (row.getAttribute?.('data-agy-sb-state') !== nextState) {",
+        '        if (row.dataset) row.dataset.agySbState = nextState;',
+        "        row.setAttribute?.('data-agy-sb-state', nextState);",
+        '      }',
+      ].join('\n'),
+      'sidebar-monitor guarded applyRowDecoration'
+    );
+
+    out = replaceExact(
+      out,
+      [
+        "      const rows = typeof doc.querySelectorAll === 'function' ? [...doc.querySelectorAll('.agy-sidebar-row')] : [];",
+        '      const subagentNodes = typeof doc.querySelectorAll === \'function\' ? [...doc.querySelectorAll(\'[data-testid="subagent-node"]\')] : [];',
+      ].join('\n'),
+      [
+        "      const rows = typeof doc.getElementsByClassName === 'function'",
+        "        ? [...doc.getElementsByClassName('agy-sidebar-row')]",
+        "        : (typeof doc.querySelectorAll === 'function' ? [...doc.querySelectorAll('.agy-sidebar-row')] : []);",
+        '      let subagentNodes = [];',
+        "      if (typeof doc.querySelectorAll === 'function') {",
+        '        const sbScope = rows[0]?.closest?.(\'[data-testid="sidebar"], aside, nav, [data-testid="sidebar-split"] > div\') || null;',
+        '        const ovScope = doc.querySelector?.(\'[data-testid="overview-panel"]\') || null;',
+        '        if (sbScope || ovScope) {',
+        '          const seenSub = new Set();',
+        '          for (const sc of [sbScope, ovScope]) {',
+        '            if (!sc) continue;',
+        '            for (const n of sc.querySelectorAll(\'[data-testid="subagent-node"]\')) {',
+        '              if (!seenSub.has(n)) { seenSub.add(n); subagentNodes.push(n); }',
+        '            }',
+        '          }',
+        '        } else {',
+        '          subagentNodes = [...doc.querySelectorAll(\'[data-testid="subagent-node"]\')];',
+        '        }',
+        '      }',
+      ].join('\n'),
+      'sidebar-monitor O(1) rows & scoped subagentNodes'
+    );
+
+    if (dryRun) {
+      console.log('[dry-run] Would patch lib/native-sidebar-monitor.js');
+    } else {
+      writeWithEol(sidebarMonitorPath, out, eol);
+      sidebarChanged = true;
+      console.log('[pt-patch] Patched lib/native-sidebar-monitor.js.');
+    }
+  }
+}
+
 if (dryRun) process.exit(0);
 
 // 3. Syntax check
-for (const f of [parserPath, uiPath]) {
+for (const f of [parserPath, uiPath, sidebarMonitorPath]) {
   execFileSync(process.execPath, ['--check', f], { stdio: 'inherit' });
 }
-console.log('[pt-patch] Syntax check passed for both agy-powertools files.');
+console.log('[pt-patch] Syntax check passed for all agy-powertools files.');
 
 // 4. Recycle ONLY the agy-powertools sidecar via its runtime control API (never Antigravity.exe)
-if (!noRestart && (parserChanged || uiChanged) && existsSync(runtimeDir)) {
+if (!noRestart && (parserChanged || uiChanged || sidebarChanged) && existsSync(runtimeDir)) {
   const readRecords = () => readdirSync(runtimeDir)
     .filter(f => /^\d+-[\da-f-]+\.json$/.test(f))
     .map(f => {

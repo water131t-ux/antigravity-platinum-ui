@@ -25,8 +25,9 @@ const sliderPath = join(prismDir, 'vendor', 'effort-slider', 'upstream-client.js
 const rippleCorePath = join(prismDir, 'ripple-core.js');
 const rippleHostPath = join(prismDir, 'home-ripple-host.js');
 const mascotRigPath = join(prismDir, 'dual-mascot-rig.js');
+const uiRuntimePath = join(prismDir, 'ui-runtime.js');
 
-if (!existsSync(pickerPath) || !existsSync(sliderPath) || !existsSync(rippleCorePath) || !existsSync(rippleHostPath) || !existsSync(mascotRigPath)) {
+if (!existsSync(pickerPath) || !existsSync(sliderPath) || !existsSync(rippleCorePath) || !existsSync(rippleHostPath) || !existsSync(mascotRigPath) || !existsSync(uiRuntimePath)) {
   console.error(`[patch] obsidian-prism not found under ${prismDir}`);
   process.exit(1);
 }
@@ -704,16 +705,149 @@ let mascotChanged = false;
   }
 }
 
+// 5b. Patch ui-runtime.js (zero forced-sync getComputedStyle / offsetHeight during conversation switch)
+let uiRuntimeChanged = false;
+{
+  const { text, eol } = readNormalized(uiRuntimePath);
+  const marker = 'const recentSwitch = sw || (lastConvSwitchAt > 0 && (pNow() - lastConvSwitchAt) < 650);';
+  if (text.includes(marker)) {
+    console.log('[patch] ui-runtime.js already patched.');
+  } else {
+    let out = text;
+    out = replaceExact(
+      out,
+      [
+        'const isHidEl = (el, lay, m) => {',
+        "if (!isElementLike(el) || el.hidden || ha(el, 'hidden') || ga(el, 'aria-hidden') === 'true' || /(?:^|\\s)(?:hidden|sr-only|grid-rows-\\[0fr\\]|h-0|max-h-0)(?:\\s|$)/.test(clsOf(el))) return true;",
+        "const sd = gp(el, 'display'), sv = gp(el, 'visibility');",
+        "if (sd === 'none' || sv === 'hidden') return true;",
+        "const cs = !sd || !sv ? csOf(el, m) : null, dp = sd || cs?.display || '', vs = sv || cs?.visibility || '';",
+        "if (dp === 'none' || vs === 'hidden') return true;",
+        "if (dp === 'contents' || (!dp && clHas(el, 'contents')) || !lay || isRunOpen(el)) return false;",
+        'if (isFn(el.checkVisibility) && !el.checkVisibility()) return true;',
+        'const r = rc(el);',
+        'return !!(r && (r.height <= 1 || r.width <= 1));',
+        '};',
+      ].join('\n'),
+      [
+        'const isHidEl = (el, lay, m) => {',
+        "if (!isElementLike(el) || el.hidden || ha(el, 'hidden') || ga(el, 'aria-hidden') === 'true' || /(?:^|\\s)(?:hidden|sr-only|grid-rows-\\[0fr\\]|h-0|max-h-0)(?:\\s|$)/.test(clsOf(el))) return true;",
+        "const sd = gp(el, 'display'), sv = gp(el, 'visibility');",
+        "if (sd === 'none' || sv === 'hidden') return true;",
+        'if (!lay) return false;',
+        "const cs = !sd || !sv ? csOf(el, m) : null, dp = sd || cs?.display || '', vs = sv || cs?.visibility || '';",
+        "if (dp === 'none' || vs === 'hidden') return true;",
+        "if (dp === 'contents' || (!dp && clHas(el, 'contents')) || isRunOpen(el)) return false;",
+        'if (isFn(el.checkVisibility) && !el.checkVisibility()) return true;',
+        'const r = rc(el);',
+        'return !!(r && (r.height <= 1 || r.width <= 1));',
+        '};',
+      ].join('\n'),
+      'ui-runtime isHidEl zero-reflow when !lay'
+    );
+    out = replaceExact(
+      out,
+      [
+        'for (let cur = c, d = 0; cur && cur !== scope && cur !== D.body && d < 5; cur = cur[K_PE], d++) {',
+        'if (isHidEl(cur, false, m)) hid = true;',
+        'if (wrap && cur[K_PE] === wrap && cur !== slot && !isCt(cur, m) && !qs(cur, S_IB)) tgt = cur;',
+        '}',
+        'if (tgt === c) {',
+        'const p = c[K_PE];',
+        'if (p && p !== scope && p !== wrap && p !== D.body && p !== ib && !tidOf(p) && chOf(p)?.length === 1 && !isCt(p, m) && !qs(p, S_IB)) {',
+        "const pos = styV(p, 'position', m);",
+        "if (!(pos ? pos === 'absolute' || pos === 'fixed' : /(?:^|\\s)(?:absolute|fixed)(?:\\s|$)/.test(clsOf(p)))) tgt = p;",
+        '}',
+        '}',
+      ].join('\n'),
+      [
+        'for (let cur = c, d = 0; cur && cur !== scope && cur !== D.body && d < 5; cur = cur[K_PE], d++) {',
+        'if (isHidEl(cur, false, m)) hid = true;',
+        "const curIsCt = skipLay ? (gp(cur, 'display') === 'contents' || clHas(cur, 'contents')) : isCt(cur, m);",
+        'if (wrap && cur[K_PE] === wrap && cur !== slot && !curIsCt && !qs(cur, S_IB)) tgt = cur;',
+        '}',
+        'if (tgt === c) {',
+        'const p = c[K_PE];',
+        "const pIsCt = p && (skipLay ? (gp(p, 'display') === 'contents' || clHas(p, 'contents')) : isCt(p, m));",
+        'if (p && p !== scope && p !== wrap && p !== D.body && p !== ib && !tidOf(p) && chOf(p)?.length === 1 && !pIsCt && !qs(p, S_IB)) {',
+        "const pos = skipLay ? gp(p, 'position') : styV(p, 'position', m);",
+        "if (!(pos ? pos === 'absolute' || pos === 'fixed' : /(?:^|\\s)(?:absolute|fixed)(?:\\s|$)/.test(clsOf(p)))) tgt = p;",
+        '}',
+        '}',
+      ].join('\n'),
+      'ui-runtime measureCardClr skipLay zero-reflow'
+    );
+    out = replaceExact(
+      out,
+      [
+        '  const measureSyncPhase = (flags, isFullSync = false) => {',
+        "    const inHome = !!(qs(D, '.agy-home')), ih = inHome && !!(qs(D, '.agy-home [data-testid=\"home-greeting\"]')), sc = streamChoreoCtl, hs = sc.heroState;",
+        '    const formalConv = !inHome ? (isLiveMainConv(activeConvView) ? activeConvView : sc.findFormalConvView()) : null;',
+        "    const ci = formalConv ? ga(formalConv, 'data-cascade-id') || resolveCascadeId(null) || '' : '';",
+        '    const prevDetached = !!(lastFormalConvEl && lastFormalConvEl[K_IC] === false);',
+        '    const sw = !!(',
+        '      formalConv &&',
+        '      ((lastFormalConvEl && formalConv !== lastFormalConvEl && prevDetached) ||',
+        '        (ci && lastFormalCascadeId && ci !== lastFormalCascadeId && (!lastFormalConvEl || formalConv === lastFormalConvEl || prevDetached)))',
+        '    );',
+        '    const ae = !isFullSync && !inHome && !!formalConv && (!hs.wasInFormalConv || sw);',
+        '    const homeComposerSampled = inHome && (flags.f || flags.r || flags.c) ? (sc.sampleHomeComposerRect(), true) : false;',
+        '    const convInputRect = hs.routeInitialized && hs.wasInHome && !inHome && formalConv && isMotionUltra() && !sc.isEntryMotionSuppressed?.() ? rc(qs(formalConv, S_IB) || qs(D, S_IB)) : null;',
+        '    const sidebarSnap = cfg.sidebarRestyle !== false && (flags.f || flags.s || flags.r) ? sc.measureSidebarSelectionSnapshot() : null;',
+        '    const visibleChangedHeaders = isMotionStandardOrUltra() && !ae && (flags.f || flags.cf || flags.r) ? sc.measureVisibleChangedHeaders() : [];',
+        '    const lo = (flags.f || flags.o) && isMotionStandardOrUltra() ? sc.measureNewLensOverlays() : [];',
+        '    const clList = !ae && (flags.f || flags.c) && isCaretOn() ? smoothCaretCtl.measureSnapshot(false, false) : null;',
+        '    const mp = isFullSync || flags.c || flags.o ? qs(D, MODEL_PANEL_SEL) : null;',
+        '    const mc = !!(flags.o) && (!!mp || hadModelPanelOpen);',
+        '    const cp = isFullSync || flags.c ? measureCrabClearanceAll(sw) : null;',
+      ].join('\n'),
+      [
+        '  let lastConvSwitchAt = 0;',
+        '  const measureSyncPhase = (flags, isFullSync = false) => {',
+        "    const inHome = !!(qs(D, '.agy-home')), ih = inHome && !!(qs(D, '.agy-home [data-testid=\"home-greeting\"]')), sc = streamChoreoCtl, hs = sc.heroState;",
+        '    const formalConv = !inHome ? (isLiveMainConv(activeConvView) ? activeConvView : sc.findFormalConvView()) : null;',
+        "    const ci = formalConv ? ga(formalConv, 'data-cascade-id') || resolveCascadeId(null) || '' : '';",
+        '    const prevDetached = !!(lastFormalConvEl && lastFormalConvEl[K_IC] === false);',
+        '    const sw = !!(',
+        '      formalConv &&',
+        '      ((lastFormalConvEl && formalConv !== lastFormalConvEl && prevDetached) ||',
+        '        (ci && lastFormalCascadeId && ci !== lastFormalCascadeId && (!lastFormalConvEl || formalConv === lastFormalConvEl || prevDetached)))',
+        '    );',
+        '    if (sw) lastConvSwitchAt = pNow();',
+        '    const recentSwitch = sw || (lastConvSwitchAt > 0 && (pNow() - lastConvSwitchAt) < 650);',
+        '    const ae = !isFullSync && !inHome && !!formalConv && (!hs.wasInFormalConv || sw);',
+        '    const homeComposerSampled = inHome && (flags.f || flags.r || flags.c) ? (sc.sampleHomeComposerRect(), true) : false;',
+        '    const convInputRect = hs.routeInitialized && hs.wasInHome && !inHome && formalConv && isMotionUltra() && !sc.isEntryMotionSuppressed?.() ? rc(qs(formalConv, S_IB) || qs(D, S_IB)) : null;',
+        '    const sidebarSnap = cfg.sidebarRestyle !== false && (flags.f || flags.s || flags.r) ? sc.measureSidebarSelectionSnapshot() : null;',
+        '    const visibleChangedHeaders = isMotionStandardOrUltra() && !ae && (flags.f || flags.cf || flags.r) ? sc.measureVisibleChangedHeaders() : [];',
+        '    const lo = (flags.f || flags.o) && isMotionStandardOrUltra() ? sc.measureNewLensOverlays() : [];',
+        '    const clList = !ae && (flags.f || flags.c) && isCaretOn() ? smoothCaretCtl.measureSnapshot(false, false) : null;',
+        '    const mp = isFullSync || flags.c || flags.o ? qs(D, MODEL_PANEL_SEL) : null;',
+        '    const mc = !!(flags.o) && (!!mp || hadModelPanelOpen);',
+        '    const cp = isFullSync || flags.c ? measureCrabClearanceAll(recentSwitch) : null;',
+      ].join('\n'),
+      'ui-runtime recentSwitch skipLay window'
+    );
+    if (dryRun) {
+      console.log('[dry-run] Would patch ui-runtime.js');
+    } else {
+      writeWithEol(uiRuntimePath, out, eol);
+      uiRuntimeChanged = true;
+      console.log('[patch] Patched ui-runtime.js (zero-reflow conversation switch clearance).');
+    }
+  }
+}
+
 if (dryRun) process.exit(0);
 
 // 6. Validate syntax with `node --check`
-for (const file of [pickerPath, sliderPath, rippleCorePath, rippleHostPath, mascotRigPath]) {
+for (const file of [pickerPath, sliderPath, rippleCorePath, rippleHostPath, mascotRigPath, uiRuntimePath]) {
   execFileSync(process.execPath, ['--check', file], { stdio: 'inherit' });
 }
 console.log('[patch] Syntax check passed for all patched obsidian-prism modules.');
 
 // 7. Refresh detached obsidian-prism daemon (never touches Antigravity.exe)
-if (!noRestart && (pickerChanged || sliderChanged || rippleCoreChanged || rippleHostChanged || mascotChanged)) {
+if (!noRestart && (pickerChanged || sliderChanged || rippleCoreChanged || rippleHostChanged || mascotChanged || uiRuntimeChanged)) {
   const pidPath = join(prismDir, '.daemon.pid');
   const cacheFile = join(prismDir, '.bundle-cache.json');
   const cacheDir = join(prismDir, '.bundle-cache');
